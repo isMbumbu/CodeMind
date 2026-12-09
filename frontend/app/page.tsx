@@ -1,312 +1,152 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import { api, Citation, isActive, Job, Repository } from "../lib/api";
+import { useState } from "react";
+import { Composer } from "../components/Composer";
+import { ConnectRepoForm } from "../components/ConnectRepoForm";
+import { RepoHeader } from "../components/RepoHeader";
+import { Sidebar } from "../components/Sidebar";
+import { StatusPill } from "../components/StatusPill";
+import { Thread } from "../components/Thread";
+import { useConversations } from "../hooks/useConversations";
+import { useReadiness } from "../hooks/useReadiness";
+import { useRepositories } from "../hooks/useRepositories";
+import { api } from "../lib/api";
 
-type Message = { role: "assistant" | "user"; text: string; citations?: Citation[] };
-type Connection = "checking" | "ready" | "degraded" | "offline";
-
-const POLL_MS = 1500;
-const SUGGESTIONS = ["Explain the architecture", "Find authentication code", "How are errors handled?"];
-
-function jobLabel(job: Job): string {
-  switch (job.status) {
-    case "queued":
-      return "Queued…";
-    case "cloning":
-      return "Cloning repository…";
-    case "parsing":
-      return "Reading and chunking files…";
-    case "embedding":
-      return `Embedding ${job.chunks_embedded} / ${job.chunks_total} chunks…`;
-    case "succeeded":
-      return "Indexed";
-    case "failed":
-      return job.error ?? "Indexing failed";
-  }
-}
+const SUGGESTIONS = [
+  "Explain the architecture of this project",
+  "Where is authentication implemented?",
+  "How are errors handled?",
+];
 
 export default function Home() {
-  const [repos, setRepos] = useState<Repository[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [url, setUrl] = useState("");
-  const [question, setQuestion] = useState("");
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [submitting, setSubmitting] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const [error, setError] = useState("");
-  const [connection, setConnection] = useState<Connection>("checking");
+  const { repos, loaded, loadError, refresh } = useRepositories();
+  const connection = useReadiness();
+  const conversations = useConversations();
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    const data = await api.listRepositories();
-    setRepos(data);
-    setSelectedId((current) => current ?? data[0]?.id ?? null);
-    return data;
-  }, []);
+  // Fall back to the first repository when nothing (or a deleted one) is selected.
+  const selected = repos.find((r) => r.id === chosenId) ?? repos[0] ?? null;
+  const conversation = conversations.get(selected?.id ?? null);
+  const draft = selected ? (drafts[selected.id] ?? "") : "";
+  const setDraft = (value: string) => selected && setDrafts((d) => ({ ...d, [selected.id]: value }));
 
-  useEffect(() => {
-    api
-      .readiness()
-      .then((r) => setConnection(r.status === "ready" ? "ready" : "degraded"))
-      .catch(() => setConnection("offline"));
-    refresh().catch(() => setConnection("offline"));
-  }, [refresh]);
-
-  // Poll while any repository has an indexing job in progress.
-  const anyActive = repos.some((r) => isActive(r.latest_job));
-  useEffect(() => {
-    if (!anyActive) return;
-    const timer = setInterval(() => void refresh().catch(() => undefined), POLL_MS);
-    return () => clearInterval(timer);
-  }, [anyActive, refresh]);
-
-  const selected = repos.find((r) => r.id === selectedId) ?? null;
-
-  async function indexRepository(e: FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    setError("");
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    setActionError(null);
     try {
+      await action();
+      await refresh();
+      return true;
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Request failed");
+      return false;
+    }
+  }
+
+  const indexRepository = (url: string) =>
+    run(async () => {
       const { repository } = await api.indexRepository(url);
-      setUrl("");
-      setSelectedId(repository.id);
-      setMessages([]);
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
-    } finally {
-      setSubmitting(false);
-    }
+      setChosenId(repository.id);
+    });
+
+  function deleteSelected() {
+    if (!selected) return;
+    if (!window.confirm(`Delete ${selected.full_name} and its index? This cannot be undone.`)) return;
+    const id = selected.id;
+    void run(async () => {
+      await api.deleteRepository(id);
+      conversations.clear(id);
+      setChosenId(null);
+    });
   }
 
-  async function reindex(repo: Repository) {
-    setError("");
-    try {
-      await api.reindex(repo.id);
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
-    }
+  function send(question: string) {
+    if (!selected) return;
+    const id = selected.id;
+    setDrafts((d) => ({ ...d, [id]: "" }));
+    void conversations.ask(id, question);
   }
 
-  async function ask(e?: FormEvent) {
-    e?.preventDefault();
-    const q = question.trim();
-    if (!q || !selected || selected.status !== "ready") return;
-    setQuestion("");
-    setMessages((m) => [...m, { role: "user", text: q }]);
-    setAsking(true);
-    setError("");
-    try {
-      const data = await api.ask(selected.id, q);
-      setMessages((m) => [...m, { role: "assistant", text: data.answer, citations: data.citations }]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
-    } finally {
-      setAsking(false);
-    }
-  }
-
-  const connectionLabel = {
-    checking: "Checking API…",
-    ready: "API connected",
-    degraded: "Some services unavailable",
-    offline: "API offline",
-  }[connection];
+  const ready = selected?.status === "ready";
 
   return (
-    <main>
-      <aside>
-        <div className="brand">
-          <span className="logo">CM</span>
-          <div>
-            <b>CodeMind</b>
-            <small>CODEBASE INTELLIGENCE</small>
-          </div>
-        </div>
-        <div className="side-label">WORKSPACE</div>
-        <div className="nav active">⌘ &nbsp; Ask CodeMind</div>
-        <div className="side-label repo-label">
-          REPOSITORIES <span>{repos.length}</span>
-        </div>
-        {repos.map((r) => (
-          <button
-            className={`repo ${selectedId === r.id ? "chosen" : ""}`}
-            key={r.id}
-            onClick={() => {
-              setSelectedId(r.id);
-              setMessages([]);
-            }}
-          >
-            <span className="repo-icon">◈</span>
-            <span className="repo-name">{r.full_name}</span>
-            <span className={`dot dot-${isActive(r.latest_job) ? "indexing" : r.status}`} title={r.status} />
-          </button>
-        ))}
-        <div className="sidebar-bottom">
-          <div className="avatar">D</div>
-          <div>
-            <b>Developer</b>
-            <small>Local workspace</small>
-          </div>
-        </div>
-      </aside>
+    <div className="app">
+      <Sidebar repos={repos} loaded={loaded} selectedId={selected?.id ?? null} onSelect={setChosenId} />
 
-      <section className="main">
-        <header>
+      <main className="main">
+        <header className="topbar">
           <div>
-            <div className="eyebrow">CODEBASE ASSISTANT</div>
-            <h1>Understand your codebase.</h1>
-            <p>Ask questions and get answers grounded in your source code.</p>
+            <h1>Understand your codebase</h1>
+            <p>Answers grounded in your source code, with line-level citations.</p>
           </div>
-          <div className={`status status-${connection}`}>
-            <i /> {connectionLabel}
-          </div>
+          <StatusPill connection={connection} />
         </header>
 
         <div className="workspace">
-          <div className="repo-card">
-            <div>
-              <strong>Connect a repository</strong>
-              <p>Index a public GitHub repository to start exploring.</p>
-            </div>
-            <form onSubmit={indexRepository}>
-              <input
-                required
-                type="url"
-                placeholder="https://github.com/owner/repository"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-              />
-              <button disabled={submitting}>{submitting ? "Queuing…" : "Index repository"}</button>
-            </form>
-          </div>
+          <ConnectRepoForm onSubmit={indexRepository} compact={repos.length > 0} />
 
-          {error && <div className="error">{error}</div>}
+          {(actionError ?? loadError) && (
+            <div className="notice error" role="alert">
+              {actionError ?? loadError}
+              {actionError && (
+                <button type="button" className="notice-close" aria-label="Dismiss" onClick={() => setActionError(null)}>
+                  ×
+                </button>
+              )}
+            </div>
+          )}
 
           {!selected ? (
-            <div className="empty">
-              <div className="empty-icon">⌘</div>
-              <h2>Your code, with context.</h2>
-              <p>Connect a public repository above, then ask about its architecture, files, or behavior.</p>
-            </div>
-          ) : (
-            <div className="chat">
-              <div className="repo-context">
-                <span>◈</span>
-                <b>{selected.full_name}</b>
-                {selected.commit_sha && <code className="sha">{selected.commit_sha.slice(0, 7)}</code>}
-                <span className={`indexed state-${isActive(selected.latest_job) ? "indexing" : selected.status}`}>
-                  {selected.latest_job ? jobLabel(selected.latest_job) : selected.status}
-                </span>
+            loaded && (
+              <div className="empty">
+                <div className="empty-icon" aria-hidden="true">
+                  ⌘
+                </div>
+                <h2>Your code, with context.</h2>
+                <p>
+                  Index a public repository above. CodeMind reads it at a fixed commit, then answers questions about
+                  its architecture, files and behaviour, and cites the lines it used.
+                </p>
               </div>
+            )
+          ) : (
+            <section className="chat" aria-label={`Chat about ${selected.full_name}`}>
+              <RepoHeader
+                repo={selected}
+                onReindex={() => void run(() => api.reindex(selected.id))}
+                onDelete={deleteSelected}
+                onClearChat={conversation.messages.length ? () => conversations.clear(selected.id) : null}
+              />
 
-              {isActive(selected.latest_job) && selected.latest_job && (
-                <div className="progress">
-                  <div
-                    className="progress-bar"
-                    style={{
-                      width: `${
-                        selected.latest_job.chunks_total
-                          ? Math.round((100 * selected.latest_job.chunks_embedded) / selected.latest_job.chunks_total)
-                          : 5
-                      }%`,
-                    }}
-                  />
-                </div>
-              )}
-
-              {selected.status === "failed" && !isActive(selected.latest_job) && (
+              {ready && conversation.messages.length === 0 && !conversation.pending && (
                 <div className="empty compact">
-                  <h2>Indexing failed</h2>
-                  <p>{selected.latest_job?.error ?? "Unknown error."}</p>
-                  <div className="suggestions">
-                    <button onClick={() => void reindex(selected)}>Retry indexing ↻</button>
-                  </div>
-                </div>
-              )}
-
-              {selected.status === "ready" && messages.length === 0 && (
-                <div className="empty compact">
-                  <div className="empty-icon">✳</div>
-                  <h2>Ask about this repository</h2>
-                  <p>
-                    {selected.file_count} files · {selected.chunk_count} chunks indexed. Answers cite files and line
-                    ranges from the indexed commit.
-                  </p>
+                  <h2>Ask about {selected.name}</h2>
+                  <p>Answers cite files and line ranges from the indexed commit.</p>
                   <div className="suggestions">
                     {SUGGESTIONS.map((s) => (
-                      <button key={s} onClick={() => setQuestion(s)}>
-                        {s} ↗
+                      <button type="button" key={s} onClick={() => send(s)}>
+                        {s}
                       </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              {messages.map((m, i) => (
-                <article className={`message ${m.role}`} key={i}>
-                  <div className="message-label">{m.role === "assistant" ? "✳ CodeMind" : "YOU"}</div>
-                  <div className="message-text">{m.text}</div>
-                  {m.citations?.map((c, j) => (
-                    <details className="citation" key={j}>
-                      <summary>
-                        <code>{c.path}</code>
-                        <span>
-                          Lines {c.start_line}–{c.end_line}
-                          {c.url && (
-                            <>
-                              {" · "}
-                              <a href={c.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-                                GitHub ↗
-                              </a>
-                            </>
-                          )}
-                        </span>
-                      </summary>
-                      <pre>{c.snippet}</pre>
-                    </details>
-                  ))}
-                </article>
-              ))}
-              {asking && (
-                <article className="message assistant">
-                  <div className="message-label">✳ CodeMind</div>
-                  <div className="message-text thinking">Searching the repository…</div>
-                </article>
-              )}
+              <Thread messages={conversation.messages} pending={conversation.pending} />
 
-              <form className="ask" onSubmit={(e) => void ask(e)}>
-                <textarea
-                  placeholder={
-                    selected.status === "ready"
-                      ? "Ask a question about your codebase…"
-                      : "Available once indexing finishes"
-                  }
-                  disabled={selected.status !== "ready"}
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      void ask();
-                    }
-                  }}
-                />
-                <div>
-                  <small>Answers use retrieved source code and include citations.</small>
-                  <button
-                    disabled={asking || !question.trim() || selected.status !== "ready"}
-                    aria-label="Send question"
-                  >
-                    ↑
-                  </button>
-                </div>
-              </form>
-            </div>
+              <Composer
+                value={draft}
+                onChange={setDraft}
+                onSubmit={() => send(draft)}
+                disabled={!ready}
+                pending={conversation.pending}
+                placeholder={ready ? `Ask about ${selected.full_name}…` : "Available once indexing finishes"}
+              />
+            </section>
           )}
         </div>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }

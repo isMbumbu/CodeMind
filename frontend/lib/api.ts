@@ -75,6 +75,7 @@ export const api = {
     request<{ repository: Repository; job: Job }>("/api/repositories", { method: "POST", body: JSON.stringify({ url }) }),
   reindex: (id: string) =>
     request<{ repository: Repository; job: Job }>(`/api/repositories/${id}/reindex`, { method: "POST" }),
+  deleteRepository: (id: string) => request<null>(`/api/repositories/${id}`, { method: "DELETE" }),
   getJob: (id: string) => request<Job>(`/api/jobs/${id}`),
   ask: (repositoryId: string, question: string) =>
     request<ChatResponse>("/api/chat", {

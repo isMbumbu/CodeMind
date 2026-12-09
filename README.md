@@ -94,6 +94,14 @@ pytest              # offline: fake embedder, in-memory Qdrant, SQLite
 ruff check . && ruff format --check . && mypy app
 ```
 
+For the frontend:
+
+```bash
+cd frontend
+npm test            # Vitest + Testing Library: citation parsing, composer, conversations, rendering
+npm run lint && npm run typecheck && npm run build
+```
+
 To run the API and worker against the Compose services:
 
 ```bash
