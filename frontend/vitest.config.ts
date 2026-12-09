@@ -8,5 +8,7 @@ export default defineConfig({
     include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules/**", ".next/**"],
     restoreMocks: true,
+    // Generous: the first run after a fresh install transforms everything and can be slow on CI.
+    testTimeout: 15_000,
   },
 });

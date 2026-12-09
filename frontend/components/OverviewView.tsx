@@ -1,9 +1,10 @@
 "use client";
 
 import type { FilesState } from "../hooks/useRepoFiles";
-import type { Repository } from "../lib/api";
+import type { Job, Repository } from "../lib/api";
 import { displayState, jobLabel, jobProgress, relativeTime } from "../lib/format";
-import { buildTree, languageBreakdown, type TreeDir } from "../lib/tree";
+import { languageBreakdown } from "../lib/tree";
+import { CodebaseMap } from "./CodebaseMap";
 import { ConnectRepoForm } from "./ConnectRepoForm";
 import { Icon } from "./Icon";
 import { Skeleton, StateDot } from "./ui";
@@ -21,6 +22,47 @@ interface Props {
 
 // Stable, distinguishable colours for the language bar (validated against the dark surface).
 const LANGUAGE_COLORS = ["#b5e655", "#5fb3f5", "#e7a94b", "#c08cf0", "#4fd1b5", "#ef7d7d", "#9aa3a0"];
+
+const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+function duration(from: string, to: string): string {
+  const s = Math.max(0, (new Date(to).getTime() - new Date(from).getTime()) / 1000);
+  return s < 60 ? `${s.toFixed(1)}s` : `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
+}
+
+/** The last indexing run, from the job's own timestamps and counters. */
+function Pipeline({ job }: { job: Job }) {
+  const steps: { label: string; at: string | null; detail?: string; state: "done" | "active" | "failed" | "todo" }[] = [
+    { label: "queued", at: job.created_at, state: "done" },
+    {
+      label: "run",
+      at: job.started_at,
+      detail: job.started_at ? `waited ${duration(job.created_at, job.started_at)}` : undefined,
+      state: job.started_at ? (job.finished_at ? "done" : "active") : "todo",
+    },
+    {
+      label: job.status === "failed" ? "failed" : "finished",
+      at: job.finished_at,
+      detail:
+        job.finished_at && job.started_at
+          ? `took ${duration(job.started_at, job.finished_at)} · ${job.files_indexed} files · ${job.chunks_embedded}/${job.chunks_total} chunks embedded`
+          : undefined,
+      state: job.finished_at ? (job.status === "failed" ? "failed" : "done") : "todo",
+    },
+  ];
+  return (
+    <ol className="pipeline">
+      {steps.map((s) => (
+        <li key={s.label} className={`pl-step pl-${s.state}`}>
+          <span className="pl-node" aria-hidden="true" />
+          <span className="pl-label">{s.label}</span>
+          <span className="pl-time mono">{s.at ? clock(s.at) : "—"}</span>
+          {s.detail && <span className="pl-detail">{s.detail}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function Stat({ label, value, mono = false }: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
@@ -65,7 +107,10 @@ export function OverviewView({ repo, loaded, files, onIndex, onReindex, onDelete
   const shown = languages.slice(0, 6);
   const otherShare = languages.slice(6).reduce((sum, l) => sum + l.share, 0);
   const totalLines = loadedFiles?.reduce((sum, f) => sum + f.line_count, 0) ?? null;
-  const topLevel = loadedFiles ? buildTree(loadedFiles).children : [];
+  const colorOf = (language: string) => {
+    const i = shown.findIndex((l) => l.language === language);
+    return LANGUAGE_COLORS[i === -1 ? 6 : i];
+  };
   const largest = loadedFiles ? [...loadedFiles].sort((a, b) => b.line_count - a.line_count).slice(0, 6) : [];
 
   return (
@@ -133,11 +178,40 @@ export function OverviewView({ repo, loaded, files, onIndex, onReindex, onDelete
 
       {repo.status === "ready" && (
         <div className="ov-grid">
+          <section className="panel span-2 panel-flush">
+            <header className="panel-bar">
+              <h3 className="panel-h">Codebase map</h3>
+              {loadedFiles && (
+                <div className="legend">
+                  {shown.map((l, i) => (
+                    <span key={l.language}>
+                      <span className="swatch" style={{ background: LANGUAGE_COLORS[i] }} aria-hidden="true" />
+                      {l.language}
+                    </span>
+                  ))}
+                  {otherShare > 0 && (
+                    <span>
+                      <span className="swatch" style={{ background: LANGUAGE_COLORS[6] }} aria-hidden="true" />
+                      other
+                    </span>
+                  )}
+                </div>
+              )}
+            </header>
+            {files.status === "error" ? (
+              <p className="muted small pad">{files.message}</p>
+            ) : !loadedFiles ? (
+              <div className="pad">
+                <Skeleton height={260} />
+              </div>
+            ) : (
+              <CodebaseMap files={loadedFiles} colorOf={colorOf} onOpen={onOpenFile} />
+            )}
+          </section>
+
           <section className="panel">
             <h3 className="panel-h">Languages</h3>
-            {files.status === "error" ? (
-              <p className="muted small">{files.message}</p>
-            ) : !loadedFiles ? (
+            {!loadedFiles ? (
               <Skeleton height={8} />
             ) : (
               <>
@@ -163,42 +237,21 @@ export function OverviewView({ repo, loaded, files, onIndex, onReindex, onDelete
                           <span className="swatch" style={{ background: LANGUAGE_COLORS[i] }} aria-hidden="true" />
                           {l.language}
                         </td>
-                        <td className="num muted">{l.files} {l.files === 1 ? "file" : "files"}</td>
+                        <td className="num muted">
+                          {l.files} {l.files === 1 ? "file" : "files"}
+                        </td>
                         <td className="num mono">{l.share < 0.001 ? "<0.1" : (l.share * 100).toFixed(1)}%</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                <p className="muted tiny">Share of indexed lines. Files CodeMind skips (binaries, lockfiles, vendored code) are not counted.</p>
               </>
             )}
           </section>
 
           <section className="panel">
-            <h3 className="panel-h">Structure</h3>
-            {!loadedFiles ? (
-              <Skeleton height={8} />
-            ) : (
-              <ul className="structure">
-                {topLevel.map((node) => (
-                  <li key={node.path}>
-                    {node.kind === "dir" ? (
-                      <span className="structure-row">
-                        <Icon name="folder" size={14} />
-                        <span className="mono">{node.name}/</span>
-                        <span className="muted num">{(node as TreeDir).fileCount} files</span>
-                      </span>
-                    ) : (
-                      <button type="button" className="structure-row link" onClick={() => onOpenFile(node.path)}>
-                        <Icon name="file" size={14} />
-                        <span className="mono">{node.name}</span>
-                        <span className="muted num">{node.file.line_count.toLocaleString()} lines</span>
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <h3 className="panel-h">Last indexing run</h3>
+            {job ? <Pipeline job={job} /> : <p className="muted small">No indexing run recorded.</p>}
           </section>
 
           <section className="panel span-2">
@@ -210,9 +263,12 @@ export function OverviewView({ repo, loaded, files, onIndex, onReindex, onDelete
                 {largest.map((f) => (
                   <li key={f.path}>
                     <button type="button" className="structure-row link" onClick={() => onOpenFile(f.path)}>
-                      <Icon name="file" size={14} />
+                      <span className="swatch" style={{ background: colorOf(f.language) }} aria-hidden="true" />
                       <span className="mono path">{f.path}</span>
                       <span className="muted">{f.language}</span>
+                      <span className="size-bar" aria-hidden="true">
+                        <span style={{ width: `${(f.line_count / (largest[0]?.line_count || 1)) * 100}%` }} />
+                      </span>
                       <span className="muted num">{f.line_count.toLocaleString()} lines</span>
                     </button>
                   </li>

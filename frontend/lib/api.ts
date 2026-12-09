@@ -58,6 +58,18 @@ export interface SourceFileContent extends SourceFile {
   url: string | null;
 }
 
+/** Non-secret runtime configuration reported by the API. */
+export interface Meta {
+  embedding_model: string;
+  embedding_dimensions: number;
+  chat_model: string;
+  retrieval_top_k: number;
+  min_relevance_score: number;
+  chunk_lines: number;
+  chunk_overlap: number;
+  chunk_max_tokens: number;
+}
+
 export interface Readiness {
   status: "ready" | "degraded";
   checks: Record<string, boolean>;
@@ -90,6 +102,7 @@ export const api = {
     request<{ repository: Repository; job: Job }>(`/api/repositories/${id}/reindex`, { method: "POST" }),
   deleteRepository: (id: string) => request<null>(`/api/repositories/${id}`, { method: "DELETE" }),
   getJob: (id: string) => request<Job>(`/api/jobs/${id}`),
+  meta: () => request<Meta>("/api/meta"),
   listFiles: (id: string) => request<SourceFile[]>(`/api/repositories/${id}/files`),
   getFile: (id: string, path: string) =>
     request<SourceFileContent>(`/api/repositories/${id}/file?path=${encodeURIComponent(path)}`),

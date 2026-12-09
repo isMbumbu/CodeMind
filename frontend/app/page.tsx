@@ -1,16 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CommandPalette, type PaletteAction } from "../components/CommandPalette";
 import { Composer } from "../components/Composer";
 import { ContextPanel } from "../components/ContextPanel";
 import { FileView } from "../components/FileView";
 import { Icon } from "../components/Icon";
+import { Kbd } from "../components/ui";
 import { OverviewView } from "../components/OverviewView";
 import { SettingsView } from "../components/SettingsView";
+import { StatusBar } from "../components/StatusBar";
 import { Sidebar, type View } from "../components/Sidebar";
 import { messageAnchor, Thread } from "../components/Thread";
 import { TopBar } from "../components/TopBar";
 import { useConversations, type Message } from "../hooks/useConversations";
+import { useMeta } from "../hooks/useMeta";
 import { useReadiness } from "../hooks/useReadiness";
 import { useRepoFiles } from "../hooks/useRepoFiles";
 import { useRepositories } from "../hooks/useRepositories";
@@ -28,6 +32,7 @@ type Question = Extract<Message, { role: "user" }>;
 export default function Home() {
   const { repos, loaded, loadError, refresh } = useRepositories();
   const connection = useReadiness();
+  const meta = useMeta();
   const conversations = useConversations();
 
   const [chosenId, setChosenId] = useState<string | null>(null);
@@ -36,6 +41,8 @@ export default function Home() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [tabs, setTabs] = useState<string[]>([]);
   const [focus, setFocus] = useState<{ messageId: string; citation: number | null } | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [actionError, setActionError] = useState<string | null>(null);
@@ -72,6 +79,7 @@ export default function Home() {
     window.localStorage.setItem(SELECTED_KEY, id);
     setFocus(null);
     setOpenFile(null);
+    setTabs([]);
     setView((v) => (v === "file" ? "workspace" : v));
     setSidebarOpen(false);
   }, []);
@@ -121,15 +129,31 @@ export default function Home() {
 
   function prefill(question: string) {
     if (!repoId) return;
-    setDrafts((d) => ({ ...d, [repoId]: question }));
+    if (question) setDrafts((d) => ({ ...d, [repoId]: question }));
     setView("workspace");
     requestAnimationFrame(() => composerRef.current?.focus());
   }
 
   function openPath(path: string, range: Range | null = null) {
     setOpenFile({ path, range });
+    setTabs((t) => (t.includes(path) ? t : [...t, path].slice(-8)));
     setView("file");
     setSidebarOpen(false);
+  }
+
+  function closeTab(path: string) {
+    setTabs((current) => {
+      const next = current.filter((p) => p !== path);
+      if (openFile?.path === path) {
+        const fallback = next[next.length - 1];
+        if (fallback) setOpenFile({ path: fallback, range: null });
+        else {
+          setOpenFile(null);
+          setView("workspace");
+        }
+      }
+      return next;
+    });
   }
 
   function cite(messageId: string, index: number) {
@@ -149,6 +173,15 @@ export default function Home() {
     });
   }
 
+  // Keys 1–4 run a suggested question from the empty session (when not typing).
+  const quickAsk = useRef<((n: number) => boolean) | null>(null);
+  quickAsk.current = (n: number) => {
+    const question = suggestions[n - 1];
+    if (view !== "workspace" || !ready || conversation.messages.length || conversation.pending || !question) return false;
+    send(question);
+    return true;
+  };
+
   // Global shortcuts: "/" focuses the composer, ⌘K switches repository, ⌘. toggles the panel.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -156,8 +189,8 @@ export default function Home() {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSidebarOpen(true);
-        setSwitcherOpen((open) => !open);
+        setSwitcherOpen(false);
+        setPaletteOpen((open) => !open);
       } else if (mod && e.key === ".") {
         e.preventDefault();
         setPanelOpen((open) => !open);
@@ -165,6 +198,8 @@ export default function Home() {
         e.preventDefault();
         setView("workspace");
         requestAnimationFrame(() => composerRef.current?.focus());
+      } else if (!typing && !mod && /^[1-4]$/.test(e.key) && quickAsk.current?.(Number(e.key))) {
+        e.preventDefault();
       } else if (e.key === "Escape") {
         setSidebarOpen(false);
         if (!window.matchMedia?.(WIDE_QUERY).matches) setPanelOpen(false);
@@ -181,6 +216,20 @@ export default function Home() {
     settings: "Settings",
   };
   const state = selected ? displayState(selected) : null;
+  const lastLatencyMs = [...answers].reverse().find((a) => a.ms !== undefined)?.ms ?? null;
+  const fileList = files.status === "loaded" ? files.files : [];
+  const loadedLines = files.status === "loaded" ? files.files.reduce((s, f) => s + f.line_count, 0) : null;
+
+  const paletteActions: PaletteAction[] = [
+    { id: "ask", label: "Ask a question", icon: "chat", shortcut: "/", run: () => prefill(""), disabled: !ready },
+    { id: "overview", label: "Go to overview", icon: "overview", run: () => navigate("overview") },
+    { id: "workspace", label: "Go to AI workspace", icon: "chat", run: () => navigate("workspace") },
+    { id: "settings", label: "Open settings", icon: "settings", run: () => navigate("settings") },
+    { id: "panel", label: panelOpen ? "Hide context panel" : "Show context panel", icon: "panel", shortcut: "⌘.", run: () => setPanelOpen((o) => !o) },
+    { id: "add", label: "Index a new repository", icon: "plus", run: () => { setSidebarOpen(true); setSwitcherOpen(true); } },
+    { id: "reindex", label: "Re-index current repository", icon: "refresh", run: () => selected && void run(() => api.reindex(selected.id)), disabled: !selected || state === "indexing" },
+    { id: "clear", label: "Clear this conversation", icon: "trash", run: () => repoId && conversations.clear(repoId), disabled: !conversation.messages.length },
+  ];
   const error = actionError ?? loadError;
 
   return (
@@ -254,7 +303,29 @@ export default function Home() {
         )}
 
         {view === "file" && selected && openFile && (
-          <FileView repoId={selected.id} path={openFile.path} range={openFile.range} onAsk={prefill} />
+          <>
+            <div className="tabs" role="tablist" aria-label="Open files">
+              {tabs.map((path) => (
+                <div key={path} className={`tab ${path === openFile.path ? "active" : ""}`} role="presentation">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={path === openFile.path}
+                    className="tab-btn"
+                    title={path}
+                    onClick={() => setOpenFile({ path, range: null })}
+                  >
+                    <Icon name="file" size={13} />
+                    {path.split("/").pop()}
+                  </button>
+                  <button type="button" className="tab-close" aria-label={`Close ${path}`} onClick={() => closeTab(path)}>
+                    <Icon name="close" size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <FileView repoId={selected.id} path={openFile.path} range={openFile.range} onAsk={prefill} />
+          </>
         )}
 
         {view === "workspace" &&
@@ -273,35 +344,72 @@ export default function Home() {
             <section className="view workspace" aria-label={`Conversation about ${selected.full_name}`}>
               <div className="workspace-scroll">
                 {conversation.messages.length === 0 && !conversation.pending ? (
-                  <div className="ws-empty">
-                    <span className="brand-mark large" aria-hidden="true">
-                      <Icon name="logo" size={20} />
-                    </span>
-                    <h2>Ask about {selected.name}</h2>
-                    {ready ? (
-                      <>
-                        <p className="muted">
-                          Answers are grounded in {selected.chunk_count.toLocaleString()} indexed chunks from{" "}
-                          {selected.file_count.toLocaleString()} files and cite the lines they use.
-                        </p>
-                        <div className="suggestions" aria-label="Suggested questions">
-                          {suggestions.map((s) => (
-                            <button type="button" key={s} className="suggestion" onClick={() => send(s)}>
-                              <Icon name="sparkle" size={13} />
-                              <span>{s}</span>
+                  <div className="session">
+                    <div className="session-card">
+                      <div className="session-head">
+                        <span className="session-dots" aria-hidden="true">
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                        <span className="mono">codemind session — {selected.full_name}</span>
+                      </div>
+                      <dl className="session-kv mono">
+                        <div>
+                          <dt>repo</dt>
+                          <dd>
+                            {selected.full_name}
+                            {selected.commit_sha && <span className="accent"> @{selected.commit_sha.slice(0, 7)}</span>}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>index</dt>
+                          <dd>
+                            {selected.file_count.toLocaleString()} files · {selected.chunk_count.toLocaleString()} chunks
+                            {loadedLines !== null && <> · {loadedLines.toLocaleString()} lines</>}
+                          </dd>
+                        </div>
+                        {meta && (
+                          <div>
+                            <dt>models</dt>
+                            <dd>
+                              {meta.embedding_model} → {meta.chat_model}
+                            </dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt>status</dt>
+                          <dd className={ready ? "accent" : state === "failed" ? "err-text" : "warn-text"}>
+                            {ready
+                              ? "ready · answers cite file:line from this commit"
+                              : state === "failed"
+                                ? "indexing failed · open the overview to re-index"
+                                : selected.latest_job
+                                  ? `${jobLabel(selected.latest_job).toLowerCase()}…`
+                                  : "waiting for indexing"}
+                          </dd>
+                        </div>
+                      </dl>
+                      {ready && (
+                        <div className="session-try">
+                          <div className="session-label">try</div>
+                          {suggestions.map((s, i) => (
+                            <button type="button" key={s} className="cmd" onClick={() => send(s)}>
+                              <span className="prompt" aria-hidden="true">
+                                ❯
+                              </span>
+                              <span className="cmd-text">{s}</span>
+                              <span className="cmd-idx" aria-hidden="true">
+                                {i + 1}
+                              </span>
                             </button>
                           ))}
                         </div>
-                      </>
-                    ) : (
-                      <p className="muted">
-                        {state === "failed"
-                          ? "Indexing failed. Open the overview to see why and re-index."
-                          : selected.latest_job
-                            ? `${jobLabel(selected.latest_job)}… Questions open once indexing finishes.`
-                            : "Questions open once indexing finishes."}
-                      </p>
-                    )}
+                      )}
+                    </div>
+                    <p className="session-hint">
+                      <Kbd>⌘K</Kbd> command palette · <Kbd>/</Kbd> focus prompt · <Kbd>⌘.</Kbd> context panel
+                    </p>
                   </div>
                 ) : (
                   <Thread
@@ -348,6 +456,7 @@ export default function Home() {
           <button type="button" className="scrim panel-scrim" aria-label="Close context panel" tabIndex={-1} onClick={() => setPanelOpen(false)} />
           <ContextPanel
             repo={selected}
+            meta={meta}
             answer={focusedAnswer}
             activeCitation={activeCitation}
             languageOf={(p) => languageByPath.get(p)}
@@ -357,6 +466,28 @@ export default function Home() {
           />
         </>
       )}
+
+      <StatusBar
+        connection={connection}
+        repo={selected}
+        meta={meta}
+        lastLatencyMs={lastLatencyMs}
+        onOpenPalette={() => setPaletteOpen(true)}
+        onOpenSettings={() => navigate("settings")}
+      />
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        actions={paletteActions}
+        repos={repos}
+        selectedRepoId={repoId}
+        files={fileList}
+        canAsk={ready}
+        onAsk={send}
+        onSelectRepo={selectRepo}
+        onOpenFile={(p) => openPath(p)}
+      />
     </div>
   );
 }

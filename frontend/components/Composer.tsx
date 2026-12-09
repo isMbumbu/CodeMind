@@ -48,6 +48,10 @@ export function Composer({ value, onChange, onSubmit, disabled, pending, placeho
       <label htmlFor="question" className="sr-only">
         Question about the repository
       </label>
+      <div className="composer-line">
+      <span className="prompt" aria-hidden="true">
+        ❯
+      </span>
       <textarea
         id="question"
         ref={textarea}
@@ -59,10 +63,11 @@ export function Composer({ value, onChange, onSubmit, disabled, pending, placeho
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
       />
+      </div>
       <div className="composer-bar">
         <span className="composer-context">{context}</span>
         <span className="composer-hint">
-          <Kbd>↵</Kbd> send <Kbd>⇧↵</Kbd> new line
+          <Kbd>↵</Kbd> run <Kbd>⇧↵</Kbd> newline <Kbd>/</Kbd> focus
         </span>
         <button type="submit" className="send-btn" disabled={!canSend} aria-label="Send question">
           {pending ? <span className="spinner" aria-hidden="true" /> : <Icon name="send" size={15} />}

@@ -52,51 +52,48 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
       {messages.map((m) => {
         if (m.role === "user") {
           return (
-            <article className="msg msg-user" key={m.id} id={messageAnchor(m.id)}>
-              <div className="msg-avatar user" aria-hidden="true">
-                You
-              </div>
-              <div className="msg-main">
-                <div className="msg-text">{m.text}</div>
-              </div>
+            <article className="turn turn-user" key={m.id} id={messageAnchor(m.id)} aria-label="Your question">
+              <span className="prompt" aria-hidden="true">
+                ❯
+              </span>
+              <div className="turn-q">{m.text}</div>
+              <span className="turn-time">{time(m.at)}</span>
             </article>
           );
         }
         if (m.role === "error") {
           return (
-            <article className="msg msg-error" key={m.id} id={messageAnchor(m.id)} role="alert">
-              <div className="msg-avatar error" aria-hidden="true">
-                <Icon name="alert" size={14} />
-              </div>
-              <div className="msg-main">
-                <div className="msg-head">
-                  <strong>Could not answer</strong>
-                  <span className="msg-meta">{time(m.at)}</span>
-                </div>
-                <div className="msg-text">{m.text}</div>
-                <div className="msg-actions">
-                  <button type="button" className="btn btn-sm" onClick={() => onRetry(m.id)} disabled={pending}>
-                    <Icon name="retry" size={14} /> Retry
-                  </button>
-                </div>
-              </div>
+            <article className="turn turn-out turn-error" key={m.id} id={messageAnchor(m.id)} role="alert">
+              <header className="out-head">
+                <span className="out-tag err">
+                  <Icon name="alert" size={12} /> error
+                </span>
+                <span className="out-meta">{time(m.at)}</span>
+              </header>
+              <div className="out-body err-text">{m.text}</div>
+              <footer className="out-foot">
+                <button type="button" className="btn btn-sm" onClick={() => onRetry(m.id)} disabled={pending}>
+                  <Icon name="retry" size={13} /> Retry
+                </button>
+              </footer>
             </article>
           );
         }
         const active = m.id === activeMessageId;
         return (
-          <article className={`msg msg-assistant ${active ? "active" : ""}`} key={m.id} id={messageAnchor(m.id)}>
-            <div className="msg-avatar bot" aria-hidden="true">
-              <Icon name="logo" size={14} />
-            </div>
-            <div className="msg-main">
-              <div className="msg-head">
-                <strong>CodeMind</strong>
-                <span className="msg-meta">
-                  {time(m.at)}
-                  {m.commitSha && <> · {m.commitSha.slice(0, 7)}</>}
-                </span>
-              </div>
+          <article className={`turn turn-out ${active ? "active" : ""}`} key={m.id} id={messageAnchor(m.id)} aria-label="Answer">
+            <header className="out-head">
+              <span className="out-tag">
+                <Icon name="logo" size={12} /> answer
+              </span>
+              <span className="out-meta">
+                {m.citations.length} source{m.citations.length === 1 ? "" : "s"}
+                {m.ms !== undefined && <> · {(m.ms / 1000).toFixed(2)}s</>}
+                {m.commitSha && <> · @{m.commitSha.slice(0, 7)}</>}
+                <> · {time(m.at)}</>
+              </span>
+            </header>
+            <div className="out-body">
               <AnswerBody
                 text={m.text}
                 citations={m.citations}
@@ -104,41 +101,37 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
                 activeCitation={active ? activeCitation : null}
                 onCite={(i) => onCite(m.id, i)}
               />
-              <div className="msg-actions">
-                {m.citations.length > 0 ? (
-                  <button
-                    type="button"
-                    className={`btn btn-sm ${active ? "btn-active" : ""}`}
-                    onClick={() => onShowSources(m.id)}
-                    aria-pressed={active}
-                  >
-                    <Icon name="file" size={14} />
-                    {m.citations.length} source{m.citations.length === 1 ? "" : "s"}
-                  </button>
-                ) : (
-                  <span className="msg-meta">No sources retrieved</span>
-                )}
-                <CopyButton text={m.text} label="Copy answer" />
-              </div>
             </div>
+            <footer className="out-foot">
+              {m.citations.length > 0 ? (
+                <button
+                  type="button"
+                  className={`btn btn-sm ${active ? "btn-active" : ""}`}
+                  onClick={() => onShowSources(m.id)}
+                  aria-pressed={active}
+                >
+                  <Icon name="panel" size={13} /> Inspect sources
+                </button>
+              ) : (
+                <span className="out-meta">No excerpt passed the relevance threshold</span>
+              )}
+              <CopyButton text={m.text} label="Copy answer" />
+            </footer>
           </article>
         );
       })}
       {pending && (
-        <article className="msg msg-assistant" aria-busy="true">
-          <div className="msg-avatar bot pulse" aria-hidden="true">
-            <Icon name="logo" size={14} />
-          </div>
-          <div className="msg-main">
-            <div className="msg-head">
-              <strong>CodeMind</strong>
-              <span className="msg-meta">Retrieving code and drafting an answer…</span>
-            </div>
-            <div className="answer-skeleton">
-              <Skeleton width="88%" />
-              <Skeleton width="94%" />
-              <Skeleton width="62%" />
-            </div>
+        <article className="turn turn-out running" aria-busy="true" aria-label="Answer in progress">
+          <header className="out-head">
+            <span className="out-tag">
+              <span className="spinner small" aria-hidden="true" /> running
+            </span>
+            <span className="out-meta">embedding question → vector search → drafting answer</span>
+          </header>
+          <div className="out-body answer-skeleton">
+            <Skeleton width="88%" />
+            <Skeleton width="94%" />
+            <Skeleton width="62%" />
           </div>
         </article>
       )}

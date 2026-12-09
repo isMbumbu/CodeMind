@@ -13,6 +13,8 @@ export type Message =
       commitSha: string | null;
       question: string;
       at: string;
+      /** Round-trip time of the request, measured in the browser. */
+      ms?: number;
     }
   | { id: string; role: "error"; text: string; question: string; at: string };
 
@@ -88,6 +90,7 @@ export function useConversations() {
       if (inFlight.current.has(repoId)) return false;
       inFlight.current.add(repoId);
       update(repoId, (c) => ({ messages: prepare(c), pending: true }));
+      const started = performance.now();
       try {
         const data = await api.ask(repoId, question);
         const reply: Message = {
@@ -98,6 +101,7 @@ export function useConversations() {
           commitSha: data.commit_sha,
           question,
           at: now(),
+          ms: Math.round(performance.now() - started),
         };
         update(repoId, (c) => ({ messages: [...c.messages, reply], pending: false }));
       } catch (err) {

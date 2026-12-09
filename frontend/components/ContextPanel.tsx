@@ -2,16 +2,18 @@
 
 import { useEffect, useRef } from "react";
 import type { Message } from "../hooks/useConversations";
-import type { Citation, Repository } from "../lib/api";
+import type { Citation, Meta, Repository } from "../lib/api";
 import { relativeTime } from "../lib/format";
 import { LazyCodeView as CodeView } from "./LazyCodeView";
 import { Icon } from "./Icon";
+import { ScoreChart } from "./ScoreChart";
 import { IconButton } from "./ui";
 
 type Answer = Extract<Message, { role: "assistant" }>;
 
 interface Props {
   repo: Repository | null;
+  meta: Meta | null;
   answer: Answer | null;
   activeCitation: number | null;
   languageOf: (path: string) => string | undefined;
@@ -103,7 +105,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /** Right-hand panel: what the selected answer was grounded in, and what the index contains. */
-export function ContextPanel({ repo, answer, activeCitation, languageOf, onSelectCitation, onOpenFile, onClose }: Props) {
+export function ContextPanel({ repo, meta, answer, activeCitation, languageOf, onSelectCitation, onOpenFile, onClose }: Props) {
   const scores = answer?.citations.map((c) => c.score) ?? [];
   const staleIndex = !!answer?.commitSha && !!repo?.commit_sha && answer.commitSha !== repo.commit_sha;
 
@@ -125,6 +127,13 @@ export function ContextPanel({ repo, answer, activeCitation, languageOf, onSelec
           ) : answer.citations.length === 0 ? (
             <p className="muted small">No excerpt passed the relevance threshold, so the answer cites nothing.</p>
           ) : (
+            <>
+            <ScoreChart
+              citations={answer.citations}
+              threshold={meta?.min_relevance_score ?? null}
+              active={activeCitation}
+              onSelect={(i) => onSelectCitation(i)}
+            />
             <div className="sources">
               {answer.citations.map((c, i) => (
                 <SourceCard
@@ -138,6 +147,7 @@ export function ContextPanel({ repo, answer, activeCitation, languageOf, onSelec
                 />
               ))}
             </div>
+            </>
           )}
         </section>
 
@@ -148,7 +158,11 @@ export function ContextPanel({ repo, answer, activeCitation, languageOf, onSelec
               <Row label="Question">
                 <span className="clamp">{answer.question}</span>
               </Row>
-              <Row label="Excerpts">{answer.citations.length}</Row>
+              <Row label="Excerpts">
+                {answer.citations.length}
+                {meta && <span className="muted">of top {meta.retrieval_top_k}</span>}
+              </Row>
+              {answer.ms !== undefined && <Row label="Round trip">{(answer.ms / 1000).toFixed(2)}s</Row>}
               {scores.length > 0 && (
                 <Row label="Similarity">
                   <span className="mono">
@@ -177,6 +191,23 @@ export function ContextPanel({ repo, answer, activeCitation, languageOf, onSelec
               <Row label="Files">{repo.file_count.toLocaleString()}</Row>
               <Row label="Chunks">{repo.chunk_count.toLocaleString()}</Row>
               <Row label="Indexed">{relativeTime(repo.indexed_at)}</Row>
+              {meta && (
+                <>
+                  <Row label="Embedding">
+                    <span className="mono">
+                      {meta.embedding_model} · {meta.embedding_dimensions}d
+                    </span>
+                  </Row>
+                  <Row label="Chat model">
+                    <span className="mono">{meta.chat_model}</span>
+                  </Row>
+                  <Row label="Chunking">
+                    <span className="mono">
+                      {meta.chunk_lines} lines · {meta.chunk_overlap} overlap · ≤{meta.chunk_max_tokens} tok
+                    </span>
+                  </Row>
+                </>
+              )}
             </dl>
           </section>
         )}
