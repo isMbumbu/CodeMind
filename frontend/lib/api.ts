@@ -1,0 +1,90 @@
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+export type JobStatus = "queued" | "cloning" | "parsing" | "embedding" | "succeeded" | "failed";
+export type RepoStatus = "pending" | "indexing" | "ready" | "failed";
+
+export interface Job {
+  id: string;
+  repository_id: string;
+  status: JobStatus;
+  files_indexed: number;
+  chunks_total: number;
+  chunks_embedded: number;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface Repository {
+  id: string;
+  full_name: string;
+  name: string;
+  source_url: string;
+  status: RepoStatus;
+  commit_sha: string | null;
+  file_count: number;
+  chunk_count: number;
+  created_at: string;
+  indexed_at: string | null;
+  latest_job: Job | null;
+}
+
+export interface Citation {
+  path: string;
+  start_line: number;
+  end_line: number;
+  score: number;
+  snippet: string;
+  url: string | null;
+}
+
+export interface ChatResponse {
+  answer: string;
+  citations: Citation[];
+  commit_sha: string | null;
+}
+
+export interface Readiness {
+  status: "ready" | "degraded";
+  checks: Record<string, boolean>;
+}
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+  });
+  const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = (body as { detail?: unknown } | null)?.detail;
+    throw new ApiError(typeof detail === "string" ? detail : `Request failed (${response.status})`, response.status);
+  }
+  return body as T;
+}
+
+export const api = {
+  listRepositories: () => request<Repository[]>("/api/repositories"),
+  indexRepository: (url: string) =>
+    request<{ repository: Repository; job: Job }>("/api/repositories", { method: "POST", body: JSON.stringify({ url }) }),
+  reindex: (id: string) =>
+    request<{ repository: Repository; job: Job }>(`/api/repositories/${id}/reindex`, { method: "POST" }),
+  getJob: (id: string) => request<Job>(`/api/jobs/${id}`),
+  ask: (repositoryId: string, question: string) =>
+    request<ChatResponse>("/api/chat", {
+      method: "POST",
+      body: JSON.stringify({ repository_id: repositoryId, question }),
+    }),
+  // Readiness answers 503 with a body when degraded, so read it directly.
+  readiness: async (): Promise<Readiness> => (await fetch(`${API_URL}/health/ready`)).json() as Promise<Readiness>,
+};
+
+export function isActive(job: Job | null | undefined): boolean {
+  return !!job && job.status !== "succeeded" && job.status !== "failed";
+}

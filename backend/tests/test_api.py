@@ -1,0 +1,132 @@
+from fastapi.testclient import TestClient
+
+from app.answering.service import NO_EVIDENCE_ANSWER
+from tests.fakes import FIXTURE_SHA, FakeChatModel, RecordingDispatcher
+
+REPO_URL = "https://github.com/acme/service"
+
+
+def index(client: TestClient, url: str = REPO_URL) -> dict:  # type: ignore[type-arg]
+    response = client.post("/api/repositories", json={"url": url})
+    assert response.status_code == 202, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def test_health(client: TestClient) -> None:
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.headers["X-Request-ID"]
+
+
+def test_index_then_list(client: TestClient) -> None:
+    # Regression: the original endpoint crashed with
+    # TypeError: 'files' is an invalid keyword argument for Repository.
+    body = index(client)
+    assert body["repository"]["full_name"] == "acme/service"
+    job = client.get(f"/api/jobs/{body['job']['id']}").json()
+    assert job["status"] == "succeeded"
+
+    repos = client.get("/api/repositories").json()
+    assert len(repos) == 1
+    assert repos[0]["status"] == "ready"
+    assert repos[0]["commit_sha"] == FIXTURE_SHA
+    assert repos[0]["file_count"] == 5
+    assert repos[0]["latest_job"]["status"] == "succeeded"
+
+
+def test_equivalent_urls_do_not_create_duplicates(client: TestClient) -> None:
+    index(client, "https://github.com/acme/service")
+    index(client, "https://github.com/Acme/Service.git")
+    assert len(client.get("/api/repositories").json()) == 1
+
+
+def test_active_job_is_reused(client: TestClient, dispatcher: RecordingDispatcher) -> None:
+    dispatcher.run_inline = False  # leave the job queued
+    first = index(client)
+    second = index(client)
+    assert first["job"]["id"] == second["job"]["id"]
+    assert len(dispatcher.dispatched) == 1
+    assert first["job"]["status"] == "queued"
+
+
+def test_invalid_url_is_rejected(client: TestClient) -> None:
+    response = client.post("/api/repositories", json={"url": "https://gitlab.com/acme/service"})
+    assert response.status_code == 422
+    assert "github.com" in response.json()["detail"]
+
+
+def test_queue_outage_returns_503_and_fails_the_job(
+    client: TestClient, dispatcher: RecordingDispatcher
+) -> None:
+    dispatcher.fail = True
+    response = client.post("/api/repositories", json={"url": REPO_URL})
+    assert response.status_code == 503
+    repo = client.get("/api/repositories").json()[0]
+    assert repo["latest_job"]["status"] == "failed"
+    # Once the queue is back, a new job can be started.
+    dispatcher.fail = False
+    job_id = index(client)["job"]["id"]
+    assert client.get(f"/api/jobs/{job_id}").json()["status"] == "succeeded"
+
+
+def test_chat_answers_with_verified_paths_and_permalinks(
+    client: TestClient, chat_model: FakeChatModel
+) -> None:
+    repo_id = index(client)["repository"]["id"]
+    response = client.post(
+        "/api/chat",
+        json={"repository_id": repo_id, "question": "How does authenticate verify the password hash?"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["answer"] == chat_model.reply
+    assert body["commit_sha"] == FIXTURE_SHA
+    top = body["citations"][0]
+    assert top["path"] == "src/app/auth.py"
+    assert (
+        top["url"] == f"{REPO_URL}/blob/{FIXTURE_SHA}/src/app/auth.py#L{top['start_line']}-L{top['end_line']}"
+    )
+    # The model was given the retrieved code, labelled with path and line range.
+    prompt = chat_model.calls[0][1]["content"]
+    assert "--- src/app/auth.py:1-" in prompt
+    assert "def authenticate" in prompt
+
+
+def test_chat_without_evidence_does_not_call_the_model(client: TestClient, chat_model: FakeChatModel) -> None:
+    repo_id = index(client)["repository"]["id"]
+    response = client.post(
+        "/api/chat", json={"repository_id": repo_id, "question": "kubernetes helm terraform autoscaling"}
+    )
+    assert response.json() == {"answer": NO_EVIDENCE_ANSWER, "citations": [], "commit_sha": FIXTURE_SHA}
+    assert chat_model.calls == []
+
+
+def test_chat_requires_a_ready_repository(client: TestClient, dispatcher: RecordingDispatcher) -> None:
+    dispatcher.run_inline = False
+    repo_id = index(client)["repository"]["id"]
+    response = client.post("/api/chat", json={"repository_id": repo_id, "question": "What does this do?"})
+    assert response.status_code == 409
+
+
+def test_chat_unknown_repository(client: TestClient) -> None:
+    response = client.post(
+        "/api/chat", json={"repository_id": "00000000-0000-0000-0000-000000000000", "question": "anything?"}
+    )
+    assert response.status_code == 404
+
+
+def test_delete_removes_rows_and_vectors(client: TestClient, store: object) -> None:
+    repo_id = index(client)["repository"]["id"]
+    assert client.delete(f"/api/repositories/{repo_id}").status_code == 204
+    assert client.get(f"/api/repositories/{repo_id}").status_code == 404
+    import uuid
+
+    assert store.count(uuid.UUID(repo_id)) == 0  # type: ignore[attr-defined]
+
+
+def test_reindex(client: TestClient) -> None:
+    repo_id = index(client)["repository"]["id"]
+    response = client.post(f"/api/repositories/{repo_id}/reindex")
+    assert response.status_code == 202
+    job_id = response.json()["job"]["id"]
+    assert client.get(f"/api/jobs/{job_id}").json()["status"] == "succeeded"
