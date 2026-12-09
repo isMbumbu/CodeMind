@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from app.answering.llm import ChatMessage
-from app.embeddings.base import EmbeddingError
+from app.embeddings.base import EmbeddingError, EmbedPurpose
 from app.ingestion.fetch import Checkout, FetchError
 from app.ingestion.urls import GitHubRepoRef
 
@@ -24,6 +24,7 @@ class FakeEmbedder:
 
     def __init__(self) -> None:
         self.calls: list[list[str]] = []
+        self.purposes: list[EmbedPurpose] = []
         self.fail = False
 
     def _vector(self, text: str) -> list[float]:
@@ -33,10 +34,11 @@ class FakeEmbedder:
         norm = math.sqrt(sum(v * v for v in vec)) or 1.0
         return [v / norm for v in vec]
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
+    def embed(self, texts: list[str], *, purpose: EmbedPurpose = "document") -> list[list[float]]:
         if self.fail:
             raise EmbeddingError("Embedding provider error: RateLimitError")
         self.calls.append(list(texts))
+        self.purposes.append(purpose)
         return [self._vector(t) for t in texts]
 
 

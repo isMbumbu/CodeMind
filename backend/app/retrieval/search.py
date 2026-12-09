@@ -31,7 +31,7 @@ def semantic_search(
     min_score: float,
 ) -> list[RetrievedChunk]:
     """Vector search scoped to one repository, hydrated from PostgreSQL (the source of truth)."""
-    [vector] = embedder.embed([query])
+    [vector] = embedder.embed([query], purpose="query")
     hits = [h for h in store.search(repository_id, vector, limit=top_k) if h.score >= min_score]
     if not hits:
         return []

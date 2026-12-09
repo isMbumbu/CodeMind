@@ -1,6 +1,7 @@
 """Construction of external clients. Used by FastAPI dependencies and by the Celery worker;
 tests override the FastAPI dependencies or build `IndexingDeps` with fakes instead."""
 
+import logging
 from functools import lru_cache
 
 from openai import OpenAI
@@ -12,6 +13,8 @@ from app.embeddings.openai_embedder import OpenAIEmbedder
 from app.ingestion.tokens import get_tokenizer
 from app.vectorstore.qdrant_store import QdrantVectorStore
 
+logger = logging.getLogger(__name__)
+
 
 class ConfigurationError(Exception):
     """A required setting (such as an API key) is missing."""
@@ -20,9 +23,40 @@ class ConfigurationError(Exception):
 @lru_cache
 def _openai_client() -> OpenAI:
     settings = get_settings()
+    if settings.openai_base_url:
+        # Local OpenAI-compatible servers ignore the key, but the client requires one.
+        return OpenAI(
+            api_key=settings.openai_api_key or "not-needed",
+            base_url=settings.openai_base_url,
+            max_retries=4,
+            timeout=120,  # local models on CPU can be slow
+        )
     if not settings.openai_api_key:
-        raise ConfigurationError("OPENAI_API_KEY is not configured.")
+        raise ConfigurationError(
+            "OPENAI_API_KEY is not configured (or set OPENAI_BASE_URL for a local model)."
+        )
     return OpenAI(api_key=settings.openai_api_key, max_retries=4, timeout=60)
+
+
+@lru_cache
+def _chat_client() -> OpenAI:
+    settings = get_settings()
+    if not settings.chat_base_url:
+        return _openai_client()
+    if not settings.chat_api_key:
+        raise ConfigurationError("CHAT_API_KEY is not configured for CHAT_BASE_URL.")
+    return OpenAI(api_key=settings.chat_api_key, base_url=settings.chat_base_url, max_retries=4, timeout=60)
+
+
+def check_model_provider() -> bool:
+    """True if every configured model API answers. Listing models is free on the providers we use."""
+    try:
+        for client in {id(c): c for c in (_openai_client(), _chat_client())}.values():
+            client.with_options(max_retries=0, timeout=5).models.list()
+    except Exception:
+        logger.exception("Readiness: model provider check failed")
+        return False
+    return True
 
 
 @lru_cache
@@ -39,11 +73,13 @@ def get_embedder() -> OpenAIEmbedder:
         dimension=settings.vector_size,
         tokenizer=get_tokenizer(settings.embedding_model),
         batch_size=settings.embedding_batch_size,
+        document_prefix=settings.embedding_document_prefix,
+        query_prefix=settings.embedding_query_prefix,
     )
 
 
 def get_chat_model() -> OpenAIChatModel:
-    return OpenAIChatModel(_openai_client(), get_settings().chat_model)
+    return OpenAIChatModel(_chat_client(), get_settings().chat_model)
 
 
 def get_vector_store() -> QdrantVectorStore:

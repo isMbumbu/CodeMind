@@ -13,7 +13,7 @@ const CHECK_LABELS: Record<string, string> = {
   database: "PostgreSQL",
   vector_store: "Qdrant",
   queue: "Redis queue",
-  openai_configured: "OpenAI API key",
+  model_provider: "Model provider",
 };
 
 const RECHECK_MS = 30_000;

@@ -1,14 +1,15 @@
 from functools import lru_cache
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Output dimensions of the OpenAI embedding models we support out of the box.
+# Output dimensions of the embedding models we support out of the box.
 # Any other model must set EMBEDDING_DIMENSIONS explicitly.
 KNOWN_EMBEDDING_DIMENSIONS = {
     "text-embedding-3-small": 1536,
     "text-embedding-3-large": 3072,
     "text-embedding-ada-002": 1536,
+    "nomic-embed-text": 768,  # local, via Ollama
 }
 
 
@@ -25,11 +26,21 @@ class Settings(BaseSettings):
     qdrant_api_key: str | None = None
     qdrant_collection: str = "code_chunks"
 
+    # Any OpenAI-compatible API. Leave OPENAI_BASE_URL empty for OpenAI itself (key required),
+    # or point it at a local server such as Ollama (http://localhost:11434/v1; no key needed).
     openai_api_key: str = ""
+    openai_base_url: str | None = None
     embedding_model: str = "text-embedding-3-small"
     embedding_dimensions: int | None = None
     embedding_batch_size: int = Field(default=96, ge=1, le=2048)
     chat_model: str = "gpt-4o-mini"
+    # Optional separate API for chat, e.g. a free hosted model (Groq, Gemini) while embeddings stay
+    # local. When CHAT_BASE_URL is empty, chat uses the same API as embeddings.
+    chat_base_url: str | None = None
+    chat_api_key: str = ""
+    # Task prefixes for models trained with them (nomic-embed-text: "search_document: " / "search_query: ").
+    embedding_document_prefix: str = ""
+    embedding_query_prefix: str = ""
 
     # Chunking: windows of up to `chunk_lines` lines, never more than `chunk_max_tokens`.
     chunk_lines: int = Field(default=80, ge=5)
@@ -45,6 +56,12 @@ class Settings(BaseSettings):
     # Retrieval. The threshold is uncalibrated until the retrieval evaluation runs.
     retrieval_top_k: int = Field(default=8, ge=1, le=50)
     min_relevance_score: float = Field(default=0.25, ge=0.0, le=1.0)
+
+    @field_validator("embedding_dimensions", "openai_base_url", "chat_base_url", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        # Docker Compose passes unset variables as empty strings.
+        return None if value == "" else value
 
     @model_validator(mode="after")
     def _check_consistency(self) -> "Settings":

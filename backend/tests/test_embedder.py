@@ -55,3 +55,19 @@ def test_truncates_inputs_over_the_model_limit() -> None:
 def test_provider_errors_become_embedding_errors() -> None:
     with pytest.raises(EmbeddingError):
         make_embedder(FakeEmbeddingsAPI(fail=True)).embed(["hello"])
+
+
+def test_applies_task_prefix_for_each_purpose() -> None:
+    api = FakeEmbeddingsAPI()
+    client: Any = SimpleNamespace(embeddings=api)
+    embedder = OpenAIEmbedder(
+        client,
+        model="nomic-embed-text",
+        dimension=1,
+        tokenizer=get_tokenizer("nomic-embed-text"),
+        document_prefix="search_document: ",
+        query_prefix="search_query: ",
+    )
+    embedder.embed(["def login(): ..."])
+    embedder.embed(["where is login handled?"], purpose="query")
+    assert api.requests == [["search_document: def login(): ..."], ["search_query: where is login handled?"]]

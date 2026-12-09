@@ -6,7 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.providers import get_vector_store
+from app.core.providers import check_model_provider, get_vector_store
 from app.db.session import get_db
 
 logger = logging.getLogger(__name__)
@@ -42,7 +42,7 @@ def readiness(
     except Exception:
         logger.exception("Readiness: Redis check failed")
         checks["queue"] = False
-    checks["openai_configured"] = bool(settings.openai_api_key)
+    checks["model_provider"] = check_model_provider()
     ready = all(checks.values())
     if not ready:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE

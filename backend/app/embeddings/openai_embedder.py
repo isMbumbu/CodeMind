@@ -4,11 +4,12 @@ from collections.abc import Iterator
 import openai
 from openai import OpenAI
 
-from app.embeddings.base import EmbeddingError
+from app.embeddings.base import EmbeddingError, EmbedPurpose
 from app.ingestion.tokens import Tokenizer
 
 logger = logging.getLogger(__name__)
 
+# Works with OpenAI and any OpenAI-compatible server (e.g. Ollama).
 # OpenAI caps a single embeddings request at 300k tokens across all inputs; stay well under it.
 MAX_TOKENS_PER_REQUEST = 250_000
 # Per-input limit for the text-embedding-3 family.
@@ -24,12 +25,15 @@ class OpenAIEmbedder:
         dimension: int,
         tokenizer: Tokenizer,
         batch_size: int = 96,
+        document_prefix: str = "",
+        query_prefix: str = "",
     ) -> None:
         self.client = client
         self.model = model
         self.dimension = dimension
         self.tokenizer = tokenizer
         self.batch_size = batch_size
+        self.prefixes: dict[EmbedPurpose, str] = {"document": document_prefix, "query": query_prefix}
 
     def _batches(self, texts: list[str]) -> Iterator[list[str]]:
         batch: list[str] = []
@@ -45,7 +49,10 @@ class OpenAIEmbedder:
         if batch:
             yield batch
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
+    def embed(self, texts: list[str], *, purpose: EmbedPurpose = "document") -> list[list[float]]:
+        prefix = self.prefixes[purpose]
+        if prefix:
+            texts = [prefix + text for text in texts]
         vectors: list[list[float]] = []
         for batch in self._batches(texts):
             try:
