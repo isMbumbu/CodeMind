@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Citation } from "../lib/api";
 import { AnswerBody } from "./AnswerBody";
 
@@ -41,7 +42,23 @@ describe("AnswerBody", () => {
     const { container } = render(
       <AnswerBody messageId="m1" citations={citations} text={"```\nlookup[src/app/auth.py:8-12]\n```"} />,
     );
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(container.querySelector(".cite-chip")).toBeNull();
     expect(container.querySelector("pre")?.textContent).toContain("[src/app/auth.py:8-12]");
+  });
+
+  it("selects the supporting source when a chip is clicked", async () => {
+    const onCite = vi.fn();
+    render(<AnswerBody messageId="m1" citations={citations} onCite={onCite} text="Hashing: [src/app/auth.py:8-12]." />);
+    await userEvent.click(screen.getByRole("button", { name: /auth\.py:8-12/ }));
+    expect(onCite).toHaveBeenCalledWith(0);
+  });
+
+  it("highlights fenced code and offers a copy button", () => {
+    const { container } = render(
+      <AnswerBody messageId="m1" citations={[]} text={"```python\ndef login(user):\n    return True\n```"} />,
+    );
+    expect(container.querySelector(".md-code-bar")?.textContent).toContain("python");
+    expect(container.querySelector(".hljs-keyword")?.textContent).toBe("def");
+    expect(screen.getByRole("button", { name: "Copy code" })).toBeTruthy();
   });
 });

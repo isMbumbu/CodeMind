@@ -1,6 +1,8 @@
 "use client";
 
-import { FormEvent, KeyboardEvent, useEffect, useRef } from "react";
+import { FormEvent, KeyboardEvent, RefObject, useEffect, useRef } from "react";
+import { Icon } from "./Icon";
+import { Kbd } from "./ui";
 
 interface Props {
   value: string;
@@ -9,12 +11,15 @@ interface Props {
   disabled: boolean;
   pending: boolean;
   placeholder: string;
+  inputRef?: RefObject<HTMLTextAreaElement | null>;
+  context?: string;
 }
 
-const MAX_HEIGHT_PX = 200;
+const MAX_HEIGHT_PX = 220;
 
-export function Composer({ value, onChange, onSubmit, disabled, pending, placeholder }: Props) {
-  const textarea = useRef<HTMLTextAreaElement>(null);
+export function Composer({ value, onChange, onSubmit, disabled, pending, placeholder, inputRef, context }: Props) {
+  const own = useRef<HTMLTextAreaElement>(null);
+  const textarea = inputRef ?? own;
   const canSend = !disabled && !pending && value.trim().length > 0;
 
   // Grow with the content up to a limit.
@@ -23,7 +28,7 @@ export function Composer({ value, onChange, onSubmit, disabled, pending, placeho
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT_PX)}px`;
-  }, [value]);
+  }, [value, textarea]);
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -39,7 +44,7 @@ export function Composer({ value, onChange, onSubmit, disabled, pending, placeho
   }
 
   return (
-    <form className="composer" onSubmit={submit}>
+    <form className={`composer ${disabled ? "is-disabled" : ""}`} onSubmit={submit}>
       <label htmlFor="question" className="sr-only">
         Question about the repository
       </label>
@@ -55,11 +60,12 @@ export function Composer({ value, onChange, onSubmit, disabled, pending, placeho
         onKeyDown={onKeyDown}
       />
       <div className="composer-bar">
-        <small>
-          <kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line
-        </small>
-        <button type="submit" disabled={!canSend} aria-label="Send question">
-          {pending ? <span className="spinner" aria-hidden="true" /> : "↑"}
+        <span className="composer-context">{context}</span>
+        <span className="composer-hint">
+          <Kbd>↵</Kbd> send <Kbd>⇧↵</Kbd> new line
+        </span>
+        <button type="submit" className="send-btn" disabled={!canSend} aria-label="Send question">
+          {pending ? <span className="spinner" aria-hidden="true" /> : <Icon name="send" size={15} />}
         </button>
       </div>
     </form>

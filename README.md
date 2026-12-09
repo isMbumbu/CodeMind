@@ -15,8 +15,9 @@ paths, line ranges, and GitHub permalinks.
   dependency and build directories, lock files, binaries and minified code are skipped.
 - **Token-aware chunking.** Overlapping line windows are bounded by both line count and token
   count. Each chunk keeps exact 1-indexed line ranges.
-- **Batched embeddings.** Requests to OpenAI respect per-input and per-request token limits and
-  retry with backoff.
+- **Batched embeddings.** Requests respect per-input and per-request token limits and retry with
+  backoff. Works with OpenAI or any OpenAI-compatible server, including free local models via
+  Ollama; chat can use a separate provider.
 - **Background indexing.** Celery and Redis run the jobs, with live progress
   (`queued → cloning → parsing → embedding → succeeded/failed`), idempotent submission, re-indexing
   and deletion.
@@ -26,7 +27,13 @@ paths, line ranges, and GitHub permalinks.
   relevant is found, CodeMind says so without calling the model. Citations link to the exact lines
   on GitHub.
 - **Operations.** Alembic migrations, request IDs and structured logs, and a readiness endpoint that
-  checks PostgreSQL, Qdrant, Redis and API key configuration.
+  checks PostgreSQL, Qdrant, Redis and that the model provider actually answers.
+- **Developer workspace UI.** A three-panel interface: repository switcher, file explorer and
+  recent questions; the conversation, with Markdown, syntax-highlighted code and citation chips;
+  and a collapsible context panel showing each retrieved excerpt with its lines and similarity
+  score. A repository overview shows index statistics, language mix and structure computed from
+  the indexed files, and a file viewer opens any cited lines at the indexed commit. Citations the
+  retrieved excerpts do not support are flagged. Works down to phone widths.
 
 ## Architecture
 
@@ -62,22 +69,33 @@ Design decisions are recorded in [`docs/decisions`](docs/decisions).
 
 ## Quick start (Docker)
 
-Requirements: Docker with Compose, and an OpenAI API key.
+Requirements: Docker with Compose, plus either free local models (Ollama) or an OpenAI API key.
+
+**Free, local models (no API key).** Install [Ollama](https://ollama.com) and pull an embedding
+model and a chat model (about 2.2 GB), then start the stack with the Ollama override:
 
 ```bash
-cp .env.example .env          # then set OPENAI_API_KEY
-docker compose up --build     # api, worker, postgres, redis, qdrant
+ollama pull nomic-embed-text && ollama pull qwen2.5-coder:3b
+cp .env.example .env          # selects docker-compose.ollama.yml automatically
+docker compose up --build     # frontend, api, worker, postgres, redis, qdrant
 ```
 
+Answers from a 3B local model are noticeably weaker than from a hosted model; retrieval and
+citations work the same way. Set `CHAT_MODEL` to use a larger local model, or `CHAT_BASE_URL` and `CHAT_API_KEY` to answer with a free hosted model (see `.env.example`).
+
+**OpenAI.**
+
+```bash
+cp .env.example .env          # comment out COMPOSE_FILE, set OPENAI_API_KEY
+docker compose up --build
+```
+
+Any other OpenAI-compatible API works through `OPENAI_BASE_URL` (see Configuration).
+
+- App: <http://localhost:3000>
 - API docs: <http://localhost:8000/docs>
 - Readiness: <http://localhost:8000/health/ready>
 - Qdrant dashboard: <http://localhost:6333/dashboard>
-
-In a second terminal, start the frontend:
-
-```bash
-cd frontend && npm install && npm run dev
-```
 
 Open <http://localhost:3000>, paste a public GitHub URL (for example `https://github.com/pallets/click`)
 and watch the indexing progress. Ask questions once the repository shows as indexed.
@@ -94,10 +112,12 @@ pytest              # offline: fake embedder, in-memory Qdrant, SQLite
 ruff check . && ruff format --check . && mypy app
 ```
 
-For the frontend:
+For the frontend (`npm run dev` serves it with hot reload on port 3000; stop the `frontend`
+container first):
 
 ```bash
 cd frontend
+npm install
 npm test            # Vitest + Testing Library: citation parsing, composer, conversations, rendering
 npm run lint && npm run typecheck && npm run build
 ```
@@ -121,6 +141,8 @@ celery -A app.worker.celery_app worker --loglevel=INFO
 | `POST` | `/api/repositories/{id}/reindex` | Queue a fresh index of the default branch |
 | `DELETE` | `/api/repositories/{id}` | Delete rows and vectors |
 | `GET` | `/api/jobs/{id}` | Job status and progress |
+| `GET` | `/api/repositories/{id}/files` | Indexed files: path, language, size, line count |
+| `GET` | `/api/repositories/{id}/file?path=` | One indexed file's content at the indexed commit |
 | `POST` | `/api/chat` `{repository_id, question}` | Grounded answer with citations |
 | `GET` | `/health`, `/health/ready` | Liveness and dependency readiness |
 
@@ -129,7 +151,12 @@ celery -A app.worker.celery_app worker --loglevel=INFO
 See [`backend/.env.example`](backend/.env.example) for every setting and its default. Main
 settings:
 
-- `OPENAI_API_KEY` (required), `EMBEDDING_MODEL`, `CHAT_MODEL`
+- `OPENAI_API_KEY` (required unless `OPENAI_BASE_URL` is set), `OPENAI_BASE_URL` (any
+  OpenAI-compatible server, such as Ollama), `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` (required
+  for models CodeMind does not know), `EMBEDDING_DOCUMENT_PREFIX` / `EMBEDDING_QUERY_PREFIX`
+  (for models trained with task prefixes), `CHAT_MODEL`
+- `QDRANT_COLLECTION`: use a separate collection per embedding model, because vectors from
+  different models are not comparable. Switching models means re-indexing.
 - `CHUNK_LINES`, `CHUNK_OVERLAP`, `CHUNK_MAX_TOKENS`
 - Safety limits: `MAX_FILE_BYTES`, `MAX_FILES`, `MAX_CHUNKS`
 - Retrieval: `RETRIEVAL_TOP_K`, `MIN_RELEVANCE_SCORE`. The threshold has not been calibrated yet;

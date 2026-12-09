@@ -45,6 +45,19 @@ export interface ChatResponse {
   commit_sha: string | null;
 }
 
+/** An indexed file, without its content. */
+export interface SourceFile {
+  path: string;
+  language: string;
+  size_bytes: number;
+  line_count: number;
+}
+
+export interface SourceFileContent extends SourceFile {
+  content: string;
+  url: string | null;
+}
+
 export interface Readiness {
   status: "ready" | "degraded";
   checks: Record<string, boolean>;
@@ -77,6 +90,9 @@ export const api = {
     request<{ repository: Repository; job: Job }>(`/api/repositories/${id}/reindex`, { method: "POST" }),
   deleteRepository: (id: string) => request<null>(`/api/repositories/${id}`, { method: "DELETE" }),
   getJob: (id: string) => request<Job>(`/api/jobs/${id}`),
+  listFiles: (id: string) => request<SourceFile[]>(`/api/repositories/${id}/files`),
+  getFile: (id: string, path: string) =>
+    request<SourceFileContent>(`/api/repositories/${id}/file?path=${encodeURIComponent(path)}`),
   ask: (repositoryId: string, question: string) =>
     request<ChatResponse>("/api/chat", {
       method: "POST",

@@ -62,3 +62,17 @@ class ChatResponse(BaseModel):
     answer: str
     citations: list[Citation]
     commit_sha: str | None
+
+
+class SourceFileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    path: str
+    language: str
+    size_bytes: int
+    line_count: int
+
+
+class SourceFileContent(SourceFileOut):
+    content: str
+    url: str | None = Field(description="GitHub permalink to the file at the indexed commit")

@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app.answering.service import NO_EVIDENCE_ANSWER
-from tests.fakes import FIXTURE_SHA, FakeChatModel, RecordingDispatcher
+from tests.fakes import FIXTURE_SHA, FakeChatModel, FakeEmbedder, RecordingDispatcher
 
 REPO_URL = "https://github.com/acme/service"
 
@@ -70,7 +70,7 @@ def test_queue_outage_returns_503_and_fails_the_job(
 
 
 def test_chat_answers_with_verified_paths_and_permalinks(
-    client: TestClient, chat_model: FakeChatModel
+    client: TestClient, chat_model: FakeChatModel, embedder: FakeEmbedder
 ) -> None:
     repo_id = index(client)["repository"]["id"]
     response = client.post(
@@ -90,6 +90,9 @@ def test_chat_answers_with_verified_paths_and_permalinks(
     prompt = chat_model.calls[0][1]["content"]
     assert "--- src/app/auth.py:1-" in prompt
     assert "def authenticate" in prompt
+    # Indexing embeds documents; the question is embedded as a query.
+    assert embedder.purposes[-1] == "query"
+    assert set(embedder.purposes[:-1]) == {"document"}
 
 
 def test_chat_without_evidence_does_not_call_the_model(client: TestClient, chat_model: FakeChatModel) -> None:
@@ -130,3 +133,27 @@ def test_reindex(client: TestClient) -> None:
     assert response.status_code == 202
     job_id = response.json()["job"]["id"]
     assert client.get(f"/api/jobs/{job_id}").json()["status"] == "succeeded"
+
+
+def test_file_explorer_lists_indexed_files_and_serves_content(client: TestClient) -> None:
+    repo_id = index(client)["repository"]["id"]
+    files = client.get(f"/api/repositories/{repo_id}/files").json()
+    paths = [f["path"] for f in files]
+    assert paths == sorted(paths)
+    assert "src/app/auth.py" in paths
+    auth = next(f for f in files if f["path"] == "src/app/auth.py")
+    assert auth["language"] == "python" and auth["line_count"] > 0 and "content" not in auth
+
+    response = client.get(f"/api/repositories/{repo_id}/file", params={"path": "src/app/auth.py"})
+    assert response.status_code == 200
+    body = response.json()
+    assert "def authenticate" in body["content"]
+    assert body["url"] == f"{REPO_URL}/blob/{FIXTURE_SHA}/src/app/auth.py"
+
+
+def test_file_viewer_only_serves_indexed_files(client: TestClient) -> None:
+    repo_id = index(client)["repository"]["id"]
+    missing = client.get(f"/api/repositories/{repo_id}/file", params={"path": "../../etc/passwd"})
+    assert missing.status_code == 404
+    unknown = client.get("/api/repositories/00000000-0000-0000-0000-000000000000/files")
+    assert unknown.status_code == 404

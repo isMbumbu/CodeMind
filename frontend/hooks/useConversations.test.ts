@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type ChatResponse } from "../lib/api";
 import { useConversations } from "./useConversations";
 
@@ -8,6 +8,8 @@ function deferred<T>() {
   const promise = new Promise<T>((r) => (resolve = r));
   return { promise, resolve };
 }
+
+beforeEach(() => window.localStorage.clear());
 
 const answer = (text: string): ChatResponse => ({ answer: text, citations: [], commit_sha: "abc" });
 
@@ -62,5 +64,37 @@ describe("useConversations", () => {
     expect(question.role).toBe("user");
     expect(error).toMatchObject({ role: "error", text: "The repository is not ready (status: indexing)." });
     expect(result.current.get("repo-a").pending).toBe(false);
+  });
+});
+
+describe("useConversations retry and persistence", () => {
+  it("retries a failed question in place", async () => {
+    vi.spyOn(api, "ask")
+      .mockRejectedValueOnce(new Error("Language model error"))
+      .mockResolvedValueOnce(answer("Second time lucky."));
+    const { result } = renderHook(() => useConversations());
+    await act(async () => {
+      await result.current.ask("repo-a", "Why?");
+    });
+    const failed = result.current.get("repo-a").messages[1];
+    expect(failed.role).toBe("error");
+    await act(async () => {
+      await result.current.retry("repo-a", failed.id);
+    });
+    const messages = result.current.get("repo-a").messages;
+    expect(messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+    expect(api.ask).toHaveBeenLastCalledWith("repo-a", "Why?");
+  });
+
+  it("restores conversations after a reload", async () => {
+    window.localStorage.clear();
+    vi.spyOn(api, "ask").mockResolvedValueOnce(answer("Persisted."));
+    const first = renderHook(() => useConversations());
+    await act(async () => {
+      await first.result.current.ask("repo-a", "Remember me?");
+    });
+    first.unmount();
+    const second = renderHook(() => useConversations());
+    expect(second.result.current.get("repo-a").messages.map((m) => m.text)).toEqual(["Remember me?", "Persisted."]);
   });
 });

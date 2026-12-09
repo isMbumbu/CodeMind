@@ -1,15 +1,17 @@
-import type { Metadata } from "next";
-import { DM_Mono, DM_Sans } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
 // Self-hosted at build time by next/font: no render-blocking request to Google at runtime.
-const sans = DM_Sans({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
-const mono = DM_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono", display: "swap" });
+const sans = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "CodeMind: understand your codebase",
+  title: "CodeMind",
   description: "Ask grounded questions about a GitHub repository and get answers with line-level citations.",
 };
+
+export const viewport: Viewport = { themeColor: "#0c0e0f", colorScheme: "dark" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
