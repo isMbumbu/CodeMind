@@ -1,0 +1,25 @@
+# Free, local models via Ollama running on the host (https://ollama.com). No API key needed.
+#   ollama pull nomic-embed-text && ollama pull qwen2.5-coder:3b
+#   docker compose -f docker-compose.yml -f docker-compose.ollama.yml up -d
+# Values here override docker-compose.yml and any OPENAI_* settings in .env.
+x-ollama-env: &ollama-env
+  OPENAI_BASE_URL: http://host.docker.internal:11434/v1
+  OPENAI_API_KEY: ""
+  EMBEDDING_MODEL: nomic-embed-text
+  EMBEDDING_DIMENSIONS: "768"
+  EMBEDDING_DOCUMENT_PREFIX: "search_document: "
+  EMBEDDING_QUERY_PREFIX: "search_query: "
+  # Chat runs on Ollama too, unless CHAT_BASE_URL points at a hosted API (see .env.example).
+  CHAT_MODEL: ${CHAT_MODEL:-qwen2.5-coder:3b}
+  CHAT_BASE_URL: ${CHAT_BASE_URL:-}
+  CHAT_API_KEY: ${CHAT_API_KEY:-}
+  # Vectors from different models are not comparable, and the sizes differ: separate collection.
+  QDRANT_COLLECTION: code_chunks_nomic
+
+services:
+  api:
+    environment: *ollama-env
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  worker:
+    environment: *ollama-env
+    extra_hosts: ["host.docker.internal:host-gateway"]

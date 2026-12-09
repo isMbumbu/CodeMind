@@ -1,138 +1,200 @@
 # CodeMind
 
-CodeMind is a codebase intelligence MVP. Connect a **public GitHub repository**, index readable source files, then ask questions answered from retrieved code excerpts with file and line citations.
+CodeMind is a codebase intelligence platform. Connect a **public GitHub repository** and CodeMind
+indexes it at a specific commit. Ask questions and get answers grounded in retrieved code, with file
+paths, line ranges, and GitHub permalinks.
 
-> The starter currently implements the ingestion and grounded Q&A foundation. Authentication, private GitHub OAuth, ZIP uploads, background workers, evaluation tooling, deployment, and the four additional developer tools are planned follow-up work.
+> **Status: in active development.** This README describes what is implemented today. Planned work
+> is listed under [Roadmap](#roadmap) and is not claimed as working.
 
-## Features in this starter
+## What works today
 
-- Public GitHub repository clone and source file filtering
-- Line-aware source chunking with configurable chunk size and overlap
-- OpenAI embeddings stored in Qdrant
-- Similarity search scoped to the selected repository
-- OpenAI answers grounded in retrieved excerpts, with citation cards
-- PostgreSQL repository records and indexing metadata
-- Next.js + TypeScript workspace interface
-- Docker Compose for API, PostgreSQL, and Qdrant
+- **Safe repository ingestion.** Shallow clone of the default branch, pinned to its commit SHA.
+  The clone is hardened: symlinks are never followed, local transports are refused, credential
+  prompts are disabled and LFS blobs are skipped. Files are filtered by an allowlist of languages;
+  dependency and build directories, lock files, binaries and minified code are skipped.
+- **Token-aware chunking.** Overlapping line windows are bounded by both line count and token
+  count. Each chunk keeps exact 1-indexed line ranges.
+- **Batched embeddings.** Requests respect per-input and per-request token limits and retry with
+  backoff. Works with OpenAI or any OpenAI-compatible server, including free local models via
+  Ollama; chat can use a separate provider.
+- **Background indexing.** Celery and Redis run the jobs, with live progress
+  (`queued → cloning → parsing → embedding → succeeded/failed`), idempotent submission, re-indexing
+  and deletion.
+- **PostgreSQL as the source of truth.** It stores files and chunks at the indexed commit. Qdrant
+  is a derived index scoped by `repository_id` (see [ADR 0002](docs/decisions/0002-postgres-source-of-truth.md)).
+- **Grounded Q&A.** Answers come from vector search plus a prompt-grounded answer. When nothing
+  relevant is found, CodeMind says so without calling the model. Citations link to the exact lines
+  on GitHub.
+- **Operations.** Alembic migrations, request IDs and structured logs, and a readiness endpoint that
+  checks PostgreSQL, Qdrant, Redis and that the model provider actually answers.
+- **Developer workspace UI.** A three-panel interface: repository switcher, file explorer and
+  recent questions; the conversation, with Markdown, syntax-highlighted code and citation chips;
+  and a collapsible context panel showing each retrieved excerpt with its lines and similarity
+  score. A repository overview shows index statistics, language mix and structure computed from
+  the indexed files, and a file viewer opens any cited lines at the indexed commit. Citations the
+  retrieved excerpts do not support are flagged. Works down to phone widths.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
   U[Developer] --> W[Next.js UI]
-  W --> A[FastAPI]
-  A -->|clone and extract| G[Public GitHub]
-  A -->|repo metadata| P[(PostgreSQL)]
-  A -->|embeddings and retrieval| Q[(Qdrant)]
-  A -->|embeddings and grounded completion| O[OpenAI API]
+  W -->|REST| A[FastAPI]
+  A -->|enqueue job| R[(Redis)]
+  R --> K[Celery worker]
+  K -->|shallow clone| G[GitHub]
+  K -->|files, chunks, job state| P[(PostgreSQL)]
+  K -->|embeddings| O[OpenAI]
+  K -->|vectors| Q[(Qdrant)]
+  A -->|search| Q
+  A -->|hydrate chunks| P
+  A -->|answer| O
 ```
 
-The API clones repositories into a temporary directory, skips common generated and binary content, splits text by lines, and writes vectors with repository URL, path, line range, and source text as payload. During chat it searches only the selected repository and returns the retrieved excerpts as citations.
+```
+backend/app/
+  api/          routes (repositories, jobs, chat, health) and request/response schemas
+  ingestion/    urls → fetch (git) → files (filters) → chunking (+ tokens) → pipeline
+  embeddings/   Embedder protocol and the OpenAI implementation
+  vectorstore/  Qdrant wrapper; every query is filtered by repository_id
+  retrieval/    semantic search hydrated from PostgreSQL
+  answering/    ChatModel protocol, OpenAI implementation, grounded answering
+  worker/       Celery app, tasks, dispatcher
+  db/           SQLAlchemy models and session
+  core/         settings, logging, providers
+```
 
-## Quick start with Docker
+Design decisions are recorded in [`docs/decisions`](docs/decisions).
 
-Requirements: Docker Compose, an OpenAI API key, and GitHub access to the public repository you want to index.
+## Quick start (Docker)
+
+Requirements: Docker with Compose, plus either free local models (Ollama) or an OpenAI API key.
+
+**Free, local models (no API key).** Install [Ollama](https://ollama.com) and pull an embedding
+model and a chat model (about 2.2 GB), then start the stack with the Ollama override:
 
 ```bash
-cp .env.example .env
-# Add your OPENAI_API_KEY to .env
+ollama pull nomic-embed-text && ollama pull qwen2.5-coder:3b
+cp .env.example .env          # selects docker-compose.ollama.yml automatically
+docker compose up --build     # frontend, api, worker, postgres, redis, qdrant
+```
+
+Answers from a 3B local model are noticeably weaker than from a hosted model; retrieval and
+citations work the same way. Set `CHAT_MODEL` to use a larger local model, or `CHAT_BASE_URL` and `CHAT_API_KEY` to answer with a free hosted model (see `.env.example`).
+
+**OpenAI.**
+
+```bash
+cp .env.example .env          # comment out COMPOSE_FILE, set OPENAI_API_KEY
 docker compose up --build
 ```
 
-API docs: <http://localhost:8000/docs>  
-Health check: <http://localhost:8000/health>  
-Qdrant dashboard: <http://localhost:6333/dashboard>
+Any other OpenAI-compatible API works through `OPENAI_BASE_URL` (see Configuration).
 
-In a second terminal, start the frontend:
+- App: <http://localhost:3000>
+- API docs: <http://localhost:8000/docs>
+- Readiness: <http://localhost:8000/health/ready>
+- Qdrant dashboard: <http://localhost:6333/dashboard>
+
+Open <http://localhost:3000>, paste a public GitHub URL (for example `https://github.com/pallets/click`)
+and watch the indexing progress. Ask questions once the repository shows as indexed.
+
+## Development
+
+The backend requires Python 3.12.
+
+```bash
+cd backend
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest              # offline: fake embedder, in-memory Qdrant, SQLite
+ruff check . && ruff format --check . && mypy app
+```
+
+For the frontend (`npm run dev` serves it with hot reload on port 3000; stop the `frontend`
+container first):
 
 ```bash
 cd frontend
 npm install
-npm run dev
+npm test            # Vitest + Testing Library: citation parsing, composer, conversations, rendering
+npm run lint && npm run typecheck && npm run build
 ```
 
-Open <http://localhost:3000>. Enter a public GitHub HTTPS URL, wait for indexing to finish, and ask a repository question. The frontend expects the API at `http://localhost:8000`; set `NEXT_PUBLIC_API_URL` if it is elsewhere.
-
-## Run the API without Docker
-
-Start PostgreSQL and Qdrant separately, then install backend dependencies:
+To run the API and worker against the Compose services:
 
 ```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-export DATABASE_URL='postgresql+psycopg://codemind:codemind@localhost:5432/codemind'
-export QDRANT_URL='http://localhost:6333'
-export OPENAI_API_KEY='your-key'
+cp .env.example .env    # in backend/; set OPENAI_API_KEY
+alembic upgrade head
 uvicorn app.main:app --reload
+celery -A app.worker.celery_app worker --loglevel=INFO
 ```
 
-## API overview
+## API
 
-### Index a repository
-
-```bash
-curl -X POST http://localhost:8000/api/repositories \
-  -H 'Content-Type: application/json' \
-  -d '{"url":"https://github.com/psf/requests"}'
-```
-
-### List indexed repositories
-
-```bash
-curl http://localhost:8000/api/repositories
-```
-
-### Ask a question
-
-```bash
-curl -X POST http://localhost:8000/api/chat \
-  -H 'Content-Type: application/json' \
-  -d '{"repo_url":"https://github.com/psf/requests","question":"Where are HTTP sessions implemented?"}'
-```
-
-The chat response contains `answer` and a `citations` array with `path`, `start_line`, `end_line`, relevance score, and retrieved snippet. If retrieval finds no sufficiently relevant chunks, the API returns an explicit no-answer response.
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/repositories` `{url}` | Register a repository and queue indexing. Returns `202` with `{repository, job}` |
+| `GET` | `/api/repositories` | List repositories with their latest job |
+| `GET` | `/api/repositories/{id}` | Get one repository |
+| `POST` | `/api/repositories/{id}/reindex` | Index the default branch's current commit into a new snapshot (unchanged files reuse their vectors) |
+| `DELETE` | `/api/repositories/{id}` | Delete rows and vectors |
+| `GET` | `/api/jobs/{id}` | Job status and progress |
+| `GET` | `/api/repositories/{id}/snapshots` | Indexed commits kept for the repository; `active` marks the one served |
+| `GET` | `/api/meta` | Configured models and retrieval/chunking settings (no URLs or keys) |
+| `GET` | `/api/repositories/{id}/files` | Indexed files: path, language, size, line count |
+| `GET` | `/api/repositories/{id}/file?path=` | One indexed file's content at the indexed commit |
+| `POST` | `/api/chat` `{repository_id, question}` | Grounded answer with citations |
+| `GET` | `/health`, `/health/ready` | Liveness and dependency readiness |
 
 ## Configuration
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `OPENAI_API_KEY` | empty | Embeddings and grounded answers; required for indexing and chat |
-| `EMBEDDING_MODEL` | `text-embedding-3-small` | OpenAI embedding model |
-| `CHAT_MODEL` | `gpt-4o-mini` | OpenAI answer model |
-| `DATABASE_URL` | local PostgreSQL URL | SQLAlchemy connection string |
-| `QDRANT_URL` | `http://localhost:6333` | Qdrant endpoint |
-| `QDRANT_COLLECTION` | `code_chunks` | Vector collection name |
-| `CHUNK_SIZE` | `100` | Source lines per chunk |
-| `CHUNK_OVERLAP` | `15` | Overlapping source lines |
-| `MAX_FILE_BYTES` | `1000000` | Skip larger files |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Browser-visible API base URL |
+See [`backend/.env.example`](backend/.env.example) for every setting and its default. Main
+settings:
 
-## Four-day build plan
+- `OPENAI_API_KEY` (required unless `OPENAI_BASE_URL` is set), `OPENAI_BASE_URL` (any
+  OpenAI-compatible server, such as Ollama), `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` (required
+  for models CodeMind does not know), `EMBEDDING_DOCUMENT_PREFIX` / `EMBEDDING_QUERY_PREFIX`
+  (for models trained with task prefixes), `CHAT_MODEL`
+- `QDRANT_COLLECTION`: use a separate collection per embedding model, because vectors from
+  different models are not comparable. Switching models means re-indexing.
+- `CHUNK_LINES`, `CHUNK_OVERLAP`, `CHUNK_MAX_TOKENS`
+- Safety limits: `MAX_FILE_BYTES`, `MAX_FILES`, `MAX_CHUNKS`
+- Retrieval: `RETRIEVAL_TOP_K`, `MIN_RELEVANCE_SCORE`. The threshold has not been calibrated yet;
+  it will be measured once the evaluation harness exists.
 
-1. **Ingestion:** repository ownership, ZIP uploads, robust filters, indexing status, and background job processing.
-2. **RAG engine:** retrieval evaluation, prompt/version tracking, threshold calibration, and citation verification.
-3. **Developer tools:** architecture explorer, code explanation, dependency/reference tracing, bug analysis, and test generation. Tools must call real repository functions.
-4. **Launch:** authentication and ownership checks, tests, production configuration, deployment, screenshots, and demo recording.
+## Commit snapshots and incremental indexing
 
-## Current MVP limits
+Every index is an immutable snapshot of one commit. A re-index builds a new snapshot beside the one
+being served and switches over in a single database commit, so questions keep working while it runs
+and a failed re-index leaves the previous snapshot untouched. Files whose path and content hash are
+unchanged reuse their chunks and stored vectors instead of being embedded again; re-indexing an
+unchanged commit embeds nothing. `SNAPSHOTS_RETAINED` (default 2) ready snapshots are kept per
+repository. See [ADR 0004](docs/decisions/0004-commit-snapshots.md).
 
-- Public repositories only; do not submit secrets or private source code.
-- Indexing currently runs in the API request and can take a while for large repositories.
-- No user authentication or repository ownership model yet.
-- No automatic refresh/re-indexing or deletion endpoint yet.
-- Qdrant payloads use repository URLs as scope; this starter is for a single-user local MVP.
-- The similarity threshold and chunking defaults need evaluation against representative repositories before performance claims.
+## Known limitations
 
-## Suggested next steps
+- Public GitHub repositories only. No authentication or per-user isolation yet, so do not expose
+  this deployment publicly.
+- Retrieval is vector-only, and chunks are line windows rather than functions or classes.
+- Citations list every chunk that was retrieved. The answer's inline references are not yet
+  verified against them.
+- No retrieval or answer-quality numbers are published yet, because the evaluation harness does not
+  exist yet.
 
-- Add Celery + Redis for asynchronous indexing and progress tracking.
-- Add GitHub OAuth, ZIP upload, auth, and per-user repository authorization.
-- Add tests for filtering, chunk boundaries, indexing, retrieval, and grounded citations.
-- Add symbol-aware chunking and code-aware reference lookup.
-- Run the provided 20-question evaluation set and report measured retrieval and answer quality.
+## Roadmap
+
+1. **Code intelligence:** tree-sitter symbol chunking (Python and TypeScript first); a symbol,
+   import and reference graph in PostgreSQL; hybrid keyword and vector retrieval.
+2. **Agent:** OpenAI tool calling over `search_code`, `read_file`, `find_symbol`, `find_references`
+   and `get_dependencies`; citation verification; an "insufficient evidence" fallback; architecture,
+   flow tracing, bug analysis and test generation modes.
+3. **Evaluation:** a labelled question set on pinned repositories, measuring retrieval recall@k and
+   MRR, citation validity and refusal accuracy. Only measured results will be reported here.
+4. **Launch:** authentication and data isolation, rate limits, frontend components, CI, and the
+   full stack in Compose.
 
 ## License
 
-No license has been selected yet. Add one before distributing this project.
+No license has been selected yet.

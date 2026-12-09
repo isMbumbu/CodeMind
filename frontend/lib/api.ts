@@ -1,0 +1,124 @@
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+export type JobStatus = "queued" | "cloning" | "parsing" | "embedding" | "succeeded" | "failed";
+export type RepoStatus = "pending" | "indexing" | "ready" | "failed";
+
+export interface Job {
+  id: string;
+  repository_id: string;
+  status: JobStatus;
+  files_indexed: number;
+  chunks_total: number;
+  chunks_embedded: number;
+  /** Incremental indexing: files unchanged since the previous snapshot, and vectors reused. */
+  files_reused?: number;
+  chunks_reused?: number;
+  snapshot_id?: string | null;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface Repository {
+  id: string;
+  full_name: string;
+  name: string;
+  source_url: string;
+  status: RepoStatus;
+  commit_sha: string | null;
+  file_count: number;
+  chunk_count: number;
+  created_at: string;
+  indexed_at: string | null;
+  latest_job: Job | null;
+}
+
+export interface Citation {
+  path: string;
+  start_line: number;
+  end_line: number;
+  score: number;
+  snippet: string;
+  url: string | null;
+}
+
+export interface ChatResponse {
+  answer: string;
+  citations: Citation[];
+  commit_sha: string | null;
+}
+
+/** An indexed file, without its content. */
+export interface SourceFile {
+  path: string;
+  language: string;
+  size_bytes: number;
+  line_count: number;
+}
+
+export interface SourceFileContent extends SourceFile {
+  content: string;
+  url: string | null;
+}
+
+/** Non-secret runtime configuration reported by the API. */
+export interface Meta {
+  embedding_model: string;
+  embedding_dimensions: number;
+  chat_model: string;
+  retrieval_top_k: number;
+  min_relevance_score: number;
+  chunk_lines: number;
+  chunk_overlap: number;
+  chunk_max_tokens: number;
+}
+
+export interface Readiness {
+  status: "ready" | "degraded";
+  checks: Record<string, boolean>;
+}
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+  });
+  const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = (body as { detail?: unknown } | null)?.detail;
+    throw new ApiError(typeof detail === "string" ? detail : `Request failed (${response.status})`, response.status);
+  }
+  return body as T;
+}
+
+export const api = {
+  listRepositories: () => request<Repository[]>("/api/repositories"),
+  indexRepository: (url: string) =>
+    request<{ repository: Repository; job: Job }>("/api/repositories", { method: "POST", body: JSON.stringify({ url }) }),
+  reindex: (id: string) =>
+    request<{ repository: Repository; job: Job }>(`/api/repositories/${id}/reindex`, { method: "POST" }),
+  deleteRepository: (id: string) => request<null>(`/api/repositories/${id}`, { method: "DELETE" }),
+  getJob: (id: string) => request<Job>(`/api/jobs/${id}`),
+  meta: () => request<Meta>("/api/meta"),
+  listFiles: (id: string) => request<SourceFile[]>(`/api/repositories/${id}/files`),
+  getFile: (id: string, path: string) =>
+    request<SourceFileContent>(`/api/repositories/${id}/file?path=${encodeURIComponent(path)}`),
+  ask: (repositoryId: string, question: string) =>
+    request<ChatResponse>("/api/chat", {
+      method: "POST",
+      body: JSON.stringify({ repository_id: repositoryId, question }),
+    }),
+  // Readiness answers 503 with a body when degraded, so read it directly.
+  readiness: async (): Promise<Readiness> => (await fetch(`${API_URL}/health/ready`)).json() as Promise<Readiness>,
+};
+
+export function isActive(job: Job | null | undefined): boolean {
+  return !!job && job.status !== "succeeded" && job.status !== "failed";
+}

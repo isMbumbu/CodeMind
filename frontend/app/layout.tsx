@@ -1,4 +1,22 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-export const metadata: Metadata = { title: "CodeMind — Understand your codebase", description: "Ask grounded questions about your code." };
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) { return <html lang="en"><body>{children}</body></html>; }
+
+// Self-hosted at build time by next/font: no render-blocking request to Google at runtime.
+const sans = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
+
+export const metadata: Metadata = {
+  title: "CodeMind",
+  description: "Ask grounded questions about a GitHub repository and get answers with line-level citations.",
+};
+
+export const viewport: Viewport = { themeColor: "#0c0e0f", colorScheme: "dark" };
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+      <body>{children}</body>
+    </html>
+  );
+}
