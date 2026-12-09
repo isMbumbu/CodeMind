@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -204,6 +204,26 @@ def fail_unstarted_job(session_factory: Callable[[], Session], job_id: uuid.UUID
         if job is None or not JobStatus(job.status).is_active:
             return
         _fail(db, job_id, message, keep_ready=job.repository.status == RepositoryStatus.READY)
+
+
+INTERRUPTED_MESSAGE = "Indexing was interrupted because the worker restarted. Start a new index."
+
+
+def recover_interrupted_jobs(session_factory: Callable[[], Session]) -> int:
+    """Fail every job that a worker had started but not finished.
+
+    Called when a worker starts. In a deployment with a single worker service, a job still in
+    a running state at that moment belonged to a worker that died (a restart or crash), so it
+    is failed immediately instead of blocking re-indexing until the broker redelivers it.
+    Queued jobs are left alone: their messages are still in the broker. Returns the count.
+    """
+    running = (JobStatus.CLONING, JobStatus.PARSING, JobStatus.EMBEDDING)
+    with session_factory() as db:
+        ids = list(db.scalars(select(IndexJob.id).where(IndexJob.status.in_(running))))
+        for job_id in ids:
+            logger.warning("Index job %s was interrupted by a worker restart; marking it failed", job_id)
+            _fail(db, job_id, INTERRUPTED_MESSAGE, keep_ready=False)
+    return len(ids)
 
 
 def _fail(db: Session, job_id: uuid.UUID, message: str, *, keep_ready: bool) -> None:

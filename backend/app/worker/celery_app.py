@@ -1,5 +1,5 @@
 from celery import Celery
-from celery.signals import setup_logging
+from celery.signals import setup_logging, worker_ready
 
 from app.core.config import get_settings
 from app.core.logging import configure_logging
@@ -19,3 +19,14 @@ celery_app.conf.update(
 @setup_logging.connect
 def _configure_logging(**_: object) -> None:
     configure_logging(settings.log_level)
+
+
+@worker_ready.connect
+def _recover_interrupted_jobs(**_: object) -> None:
+    if not settings.recover_jobs_on_worker_start:
+        return
+    # Imported here: the pipeline pulls in the database layer, which the signal module should not.
+    from app.db.session import get_session_factory
+    from app.ingestion.pipeline import recover_interrupted_jobs
+
+    recover_interrupted_jobs(get_session_factory())

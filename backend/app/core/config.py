@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     max_files: int = Field(default=5_000, ge=1)
     max_chunks: int = Field(default=25_000, ge=1)
     clone_timeout_seconds: int = Field(default=180, ge=10)
+    # Fail jobs left running by a dead worker when a worker starts. Correct for one worker
+    # service (as in docker-compose); turn off when several workers share the queue.
+    recover_jobs_on_worker_start: bool = True
 
     # Retrieval. The threshold is uncalibrated until the retrieval evaluation runs.
     retrieval_top_k: int = Field(default=8, ge=1, le=50)

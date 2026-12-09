@@ -157,3 +157,9 @@ def test_file_viewer_only_serves_indexed_files(client: TestClient) -> None:
     assert missing.status_code == 404
     unknown = client.get("/api/repositories/00000000-0000-0000-0000-000000000000/files")
     assert unknown.status_code == 404
+
+
+def test_meta_exposes_models_and_retrieval_settings_but_no_secrets(client: TestClient) -> None:
+    body = client.get("/api/meta").json()
+    assert {"embedding_model", "chat_model", "retrieval_top_k", "min_relevance_score"} <= body.keys()
+    assert not any("key" in name or "url" in name for name in body)
