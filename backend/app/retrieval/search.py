@@ -26,17 +26,22 @@ def semantic_search(
     store: QdrantVectorStore,
     embedder: Embedder,
     repository_id: uuid.UUID,
+    snapshot_id: uuid.UUID,
     query: str,
     top_k: int,
     min_score: float,
 ) -> list[RetrievedChunk]:
-    """Vector search scoped to one repository, hydrated from PostgreSQL (the source of truth)."""
+    """Vector search scoped to one snapshot of one repository, hydrated from PostgreSQL."""
     [vector] = embedder.embed([query], purpose="query")
-    hits = [h for h in store.search(repository_id, vector, limit=top_k) if h.score >= min_score]
+    hits = [h for h in store.search(repository_id, snapshot_id, vector, limit=top_k) if h.score >= min_score]
     if not hits:
         return []
     ids = [uuid.UUID(h.id) for h in hits]
-    rows = db.scalars(select(Chunk).where(Chunk.repository_id == repository_id, Chunk.id.in_(ids))).all()
+    rows = db.scalars(
+        select(Chunk).where(
+            Chunk.repository_id == repository_id, Chunk.snapshot_id == snapshot_id, Chunk.id.in_(ids)
+        )
+    ).all()
     by_id = {row.id: row for row in rows}
     results = []
     for hit, chunk_id in zip(hits, ids, strict=True):

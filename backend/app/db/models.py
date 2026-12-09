@@ -1,5 +1,9 @@
 """Relational model. PostgreSQL is the source of truth; Qdrant holds a derived vector index.
 
+Every index of a repository is an immutable *snapshot* of one commit. Files and chunks belong
+to a snapshot, never directly to the repository, so a new index is built beside the one being
+served and replaces it in a single update of `Repository.active_snapshot_id`.
+
 Source files and chunks are stored here (not only in Qdrant) so that:
 - tools can read exact file contents at the indexed commit after the clone is gone,
 - citations can be verified against real line ranges,
@@ -42,6 +46,11 @@ class JobStatus(StrEnum):
         return self not in (JobStatus.SUCCEEDED, JobStatus.FAILED)
 
 
+class SnapshotStatus(StrEnum):
+    BUILDING = "building"  # being written by an index job; never served
+    READY = "ready"
+
+
 class Repository(Base):
     __tablename__ = "repositories"
 
@@ -51,6 +60,13 @@ class Repository(Base):
     name: Mapped[str] = mapped_column(String(255))
     source_url: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(32), default=RepositoryStatus.PENDING)
+    # The snapshot that answers, files and citations are served from. The four fields below
+    # mirror it, so listing repositories needs no join.
+    active_snapshot_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "snapshots.id", ondelete="SET NULL", use_alter=True, name="fk_repositories_active_snapshot"
+        )
+    )
     commit_sha: Mapped[str | None] = mapped_column(String(64))
     file_count: Mapped[int] = mapped_column(Integer, default=0)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -60,6 +76,35 @@ class Repository(Base):
     jobs: Mapped[list["IndexJob"]] = relationship(
         back_populates="repository", cascade="all, delete-orphan", passive_deletes=True
     )
+    snapshots: Mapped[list["Snapshot"]] = relationship(
+        back_populates="repository",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        foreign_keys="Snapshot.repository_id",
+    )
+
+
+class Snapshot(Base):
+    """One indexed commit. Immutable once ready."""
+
+    __tablename__ = "snapshots"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    repository_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("repositories.id", ondelete="CASCADE"), index=True
+    )
+    commit_sha: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(32), default=SnapshotStatus.BUILDING)
+    # Hash of everything that decides chunk boundaries and vectors (chunker, embedding model,
+    # prefixes, collection). Chunks and vectors are reused only between equal signatures.
+    # Empty for snapshots migrated from before signatures existed: never reused.
+    index_signature: Mapped[str] = mapped_column(String(64), default="")
+    file_count: Mapped[int] = mapped_column(Integer, default=0)
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    repository: Mapped[Repository] = relationship(back_populates="snapshots", foreign_keys=[repository_id])
 
 
 class IndexJob(Base):
@@ -70,9 +115,15 @@ class IndexJob(Base):
         ForeignKey("repositories.id", ondelete="CASCADE"), index=True
     )
     status: Mapped[str] = mapped_column(String(32), default=JobStatus.QUEUED)
+    # The snapshot this job built (or found already up to date).
+    snapshot_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("snapshots.id", ondelete="SET NULL"))
     files_indexed: Mapped[int] = mapped_column(Integer, default=0)
     chunks_total: Mapped[int] = mapped_column(Integer, default=0)
     chunks_embedded: Mapped[int] = mapped_column(Integer, default=0)
+    # Incremental indexing: files unchanged since the previous snapshot, whose chunks and
+    # vectors were copied instead of re-embedded.
+    files_reused: Mapped[int] = mapped_column(Integer, default=0)
+    chunks_reused: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -83,12 +134,13 @@ class IndexJob(Base):
 
 class SourceFile(Base):
     __tablename__ = "source_files"
-    __table_args__ = (UniqueConstraint("repository_id", "path"),)
+    __table_args__ = (UniqueConstraint("snapshot_id", "path", name="uq_source_files_snapshot_path"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     repository_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("repositories.id", ondelete="CASCADE"), index=True
     )
+    snapshot_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("snapshots.id", ondelete="CASCADE"), index=True)
     path: Mapped[str] = mapped_column(Text)
     language: Mapped[str] = mapped_column(String(32))
     sha256: Mapped[str] = mapped_column(String(64))
@@ -105,6 +157,7 @@ class Chunk(Base):
     repository_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("repositories.id", ondelete="CASCADE"), index=True
     )
+    snapshot_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("snapshots.id", ondelete="CASCADE"), index=True)
     file_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_files.id", ondelete="CASCADE"), index=True)
     path: Mapped[str] = mapped_column(Text)
     language: Mapped[str] = mapped_column(String(32))

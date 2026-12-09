@@ -138,9 +138,11 @@ celery -A app.worker.celery_app worker --loglevel=INFO
 | `POST` | `/api/repositories` `{url}` | Register a repository and queue indexing. Returns `202` with `{repository, job}` |
 | `GET` | `/api/repositories` | List repositories with their latest job |
 | `GET` | `/api/repositories/{id}` | Get one repository |
-| `POST` | `/api/repositories/{id}/reindex` | Queue a fresh index of the default branch |
+| `POST` | `/api/repositories/{id}/reindex` | Index the default branch's current commit into a new snapshot (unchanged files reuse their vectors) |
 | `DELETE` | `/api/repositories/{id}` | Delete rows and vectors |
 | `GET` | `/api/jobs/{id}` | Job status and progress |
+| `GET` | `/api/repositories/{id}/snapshots` | Indexed commits kept for the repository; `active` marks the one served |
+| `GET` | `/api/meta` | Configured models and retrieval/chunking settings (no URLs or keys) |
 | `GET` | `/api/repositories/{id}/files` | Indexed files: path, language, size, line count |
 | `GET` | `/api/repositories/{id}/file?path=` | One indexed file's content at the indexed commit |
 | `POST` | `/api/chat` `{repository_id, question}` | Grounded answer with citations |
@@ -161,6 +163,15 @@ settings:
 - Safety limits: `MAX_FILE_BYTES`, `MAX_FILES`, `MAX_CHUNKS`
 - Retrieval: `RETRIEVAL_TOP_K`, `MIN_RELEVANCE_SCORE`. The threshold has not been calibrated yet;
   it will be measured once the evaluation harness exists.
+
+## Commit snapshots and incremental indexing
+
+Every index is an immutable snapshot of one commit. A re-index builds a new snapshot beside the one
+being served and switches over in a single database commit, so questions keep working while it runs
+and a failed re-index leaves the previous snapshot untouched. Files whose path and content hash are
+unchanged reuse their chunks and stored vectors instead of being embedded again; re-indexing an
+unchanged commit embeds nothing. `SNAPSHOTS_RETAINED` (default 2) ready snapshots are kept per
+repository. See [ADR 0004](docs/decisions/0004-commit-snapshots.md).
 
 ## Known limitations
 

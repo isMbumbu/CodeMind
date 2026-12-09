@@ -1,3 +1,5 @@
+import logging
+
 from celery import Celery
 from celery.signals import setup_logging, worker_ready
 
@@ -22,11 +24,16 @@ def _configure_logging(**_: object) -> None:
 
 
 @worker_ready.connect
-def _recover_interrupted_jobs(**_: object) -> None:
-    if not settings.recover_jobs_on_worker_start:
-        return
+def _on_worker_ready(**_: object) -> None:
     # Imported here: the pipeline pulls in the database layer, which the signal module should not.
+    from app.core.providers import get_vector_store
     from app.db.session import get_session_factory
-    from app.ingestion.pipeline import recover_interrupted_jobs
+    from app.ingestion.pipeline import recover_interrupted_jobs, tag_legacy_vectors
 
-    recover_interrupted_jobs(get_session_factory())
+    store = get_vector_store()
+    if settings.recover_jobs_on_worker_start:
+        recover_interrupted_jobs(get_session_factory(), store)
+    try:
+        tag_legacy_vectors(get_session_factory(), store)
+    except Exception:  # Qdrant not up yet: search hides untagged vectors until the next start
+        logging.getLogger(__name__).exception("Could not tag vectors indexed before snapshots existed")

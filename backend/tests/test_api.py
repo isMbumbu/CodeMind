@@ -163,3 +163,28 @@ def test_meta_exposes_models_and_retrieval_settings_but_no_secrets(client: TestC
     body = client.get("/api/meta").json()
     assert {"embedding_model", "chat_model", "retrieval_top_k", "min_relevance_score"} <= body.keys()
     assert not any("key" in name or "url" in name for name in body)
+
+
+def test_snapshots_endpoint_marks_the_active_snapshot(client: TestClient) -> None:
+    repo = index(client)["repository"]
+    client.post(f"/api/repositories/{repo['id']}/reindex")  # same commit: up to date
+    snapshots = client.get(f"/api/repositories/{repo['id']}/snapshots").json()
+    assert len(snapshots) == 1
+    assert snapshots[0]["active"] is True and snapshots[0]["commit_sha"] == FIXTURE_SHA
+    job = client.get(f"/api/repositories/{repo['id']}").json()["latest_job"]
+    assert job["snapshot_id"] == snapshots[0]["id"]
+    assert job["files_reused"] == job["files_indexed"] > 0
+
+
+def test_chat_keeps_working_while_a_reindex_is_queued(
+    client: TestClient, dispatcher: RecordingDispatcher
+) -> None:
+    repo = index(client)["repository"]
+    dispatcher.run_inline = False
+    assert client.post(f"/api/repositories/{repo['id']}/reindex").status_code == 202
+    assert client.get(f"/api/repositories/{repo['id']}").json()["latest_job"]["status"] == "queued"
+    response = client.post(
+        "/api/chat", json={"repository_id": repo["id"], "question": "How does authentication work?"}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["commit_sha"] == FIXTURE_SHA

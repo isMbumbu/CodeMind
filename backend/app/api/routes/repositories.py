@@ -5,9 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.schemas import CreateRepositoryRequest, IndexingAccepted, JobOut, RepositoryOut
+from app.api.schemas import CreateRepositoryRequest, IndexingAccepted, JobOut, RepositoryOut, SnapshotOut
 from app.core.providers import get_vector_store
-from app.db.models import IndexJob, JobStatus, Repository, utcnow
+from app.db.models import IndexJob, JobStatus, Repository, Snapshot, utcnow
 from app.db.session import get_db
 from app.ingestion.urls import InvalidRepositoryUrl, parse_github_url
 from app.vectorstore.qdrant_store import QdrantVectorStore
@@ -88,6 +88,20 @@ def list_repositories(db: Session = Depends(get_db)) -> list[RepositoryOut]:
 @router.get("/repositories/{repository_id}", response_model=RepositoryOut)
 def get_repository(repository_id: uuid.UUID, db: Session = Depends(get_db)) -> RepositoryOut:
     return _repo_out(db, _get_repo_or_404(db, repository_id))
+
+
+@router.get("/repositories/{repository_id}/snapshots", response_model=list[SnapshotOut])
+def list_snapshots(repository_id: uuid.UUID, db: Session = Depends(get_db)) -> list[SnapshotOut]:
+    """Indexed commits kept for the repository, newest first. Building snapshots are included
+    while a job runs; `active` marks the one being served."""
+    repo = _get_repo_or_404(db, repository_id)
+    rows = db.scalars(
+        select(Snapshot).where(Snapshot.repository_id == repo.id).order_by(Snapshot.created_at.desc())
+    ).all()
+    return [
+        SnapshotOut.model_validate(row).model_copy(update={"active": row.id == repo.active_snapshot_id})
+        for row in rows
+    ]
 
 
 @router.post(

@@ -57,9 +57,10 @@ class FakeChatModel:
 class LocalFetcher:
     """Serves a local directory as if it were a fresh clone."""
 
-    def __init__(self, root: Path, *, error: str | None = None) -> None:
+    def __init__(self, root: Path, *, error: str | None = None, commit_sha: str = FIXTURE_SHA) -> None:
         self.root = root
         self.error = error
+        self.commit_sha = commit_sha
         self.requested: list[GitHubRepoRef] = []
 
     @contextmanager
@@ -67,7 +68,7 @@ class LocalFetcher:
         self.requested.append(ref)
         if self.error:
             raise FetchError(self.error)
-        yield Checkout(root=self.root, commit_sha=FIXTURE_SHA)
+        yield Checkout(root=self.root, commit_sha=self.commit_sha)
 
 
 class RecordingDispatcher:

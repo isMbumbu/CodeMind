@@ -9,7 +9,7 @@ from app.answering.service import answer_question
 from app.api.schemas import ChatRequest, ChatResponse, Citation
 from app.core.config import Settings, get_settings
 from app.core.providers import get_chat_model, get_embedder, get_vector_store
-from app.db.models import Repository, RepositoryStatus
+from app.db.models import Repository
 from app.db.session import get_db
 from app.embeddings.base import Embedder, EmbeddingError
 from app.retrieval.search import semantic_search
@@ -37,7 +37,7 @@ def chat(
     repo = db.get(Repository, request.repository_id)
     if repo is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Repository not found.")
-    if repo.status != RepositoryStatus.READY:
+    if repo.active_snapshot_id is None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"The repository is not ready (status: {repo.status}).")
     try:
         chunks = semantic_search(
@@ -45,6 +45,7 @@ def chat(
             store=store,
             embedder=embedder,
             repository_id=repo.id,
+            snapshot_id=repo.active_snapshot_id,
             query=request.question,
             top_k=settings.retrieval_top_k,
             min_score=settings.min_relevance_score,

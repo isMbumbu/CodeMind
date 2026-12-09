@@ -1,6 +1,7 @@
 """Read-only access to the indexed source files: the file explorer and file viewer in the UI.
 
-Files come from PostgreSQL, so they always match the commit the answers cite.
+Files come from the repository's active snapshot in PostgreSQL, so they always match the
+commit the answers cite.
 """
 
 import uuid
@@ -26,10 +27,12 @@ def _repo_or_404(db: Session, repository_id: uuid.UUID) -> Repository:
 @router.get("/repositories/{repository_id}/files", response_model=list[SourceFileOut])
 def list_files(repository_id: uuid.UUID, db: Session = Depends(get_db)) -> list[SourceFileOut]:
     """Every indexed file (path, language, size), sorted by path. Content is not included."""
-    _repo_or_404(db, repository_id)
+    repo = _repo_or_404(db, repository_id)
+    if repo.active_snapshot_id is None:
+        return []
     rows = db.execute(
         select(SourceFile.path, SourceFile.language, SourceFile.size_bytes, SourceFile.line_count)
-        .where(SourceFile.repository_id == repository_id)
+        .where(SourceFile.repository_id == repository_id, SourceFile.snapshot_id == repo.active_snapshot_id)
         .order_by(SourceFile.path)
     ).all()
     return [SourceFileOut.model_validate(row) for row in rows]
@@ -43,7 +46,11 @@ def get_file(
 ) -> SourceFileContent:
     repo = _repo_or_404(db, repository_id)
     source = db.scalar(
-        select(SourceFile).where(SourceFile.repository_id == repository_id, SourceFile.path == path)
+        select(SourceFile).where(
+            SourceFile.repository_id == repository_id,
+            SourceFile.snapshot_id == repo.active_snapshot_id,
+            SourceFile.path == path,
+        )
     )
     if source is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File is not in the index.")

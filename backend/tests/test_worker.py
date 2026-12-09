@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.providers import ConfigurationError
-from app.db.models import IndexJob, JobStatus, Repository, RepositoryStatus
+from app.db.models import IndexJob, JobStatus, Repository, RepositoryStatus, Snapshot
 from app.worker import tasks
 
 
@@ -52,6 +52,13 @@ def test_worker_start_fails_jobs_left_by_a_dead_worker(session_factory: sessionm
         db.commit()
         running_id, queued_id = running.id, queued.id
 
+        building = Snapshot(repository_id=repo.id, commit_sha="f" * 40)
+        db.add(building)
+        db.flush()
+        db.get(IndexJob, running_id).snapshot_id = building.id  # type: ignore[union-attr]
+        db.commit()
+        building_id = building.id
+
     assert recover_interrupted_jobs(session_factory) == 1
 
     with session_factory() as db:
@@ -60,3 +67,4 @@ def test_worker_start_fails_jobs_left_by_a_dead_worker(session_factory: sessionm
         assert stuck is not None and waiting is not None
         assert stuck.status == JobStatus.FAILED and stuck.error == INTERRUPTED_MESSAGE
         assert waiting.status == JobStatus.QUEUED  # its message is still in the broker
+        assert db.get(Snapshot, building_id) is None  # the half-built snapshot is discarded

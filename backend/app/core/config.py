@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     # Fail jobs left running by a dead worker when a worker starts. Correct for one worker
     # service (as in docker-compose); turn off when several workers share the queue.
     recover_jobs_on_worker_start: bool = True
+    # Ready snapshots kept per repository, the active one included. Older ones are deleted
+    # (rows and vectors) after a successful index.
+    snapshots_retained: int = Field(default=2, ge=1, le=20)
 
     # Retrieval. The threshold is uncalibrated until the retrieval evaluation runs.
     retrieval_top_k: int = Field(default=8, ge=1, le=50)

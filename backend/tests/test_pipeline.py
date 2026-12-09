@@ -67,6 +67,7 @@ def test_search_finds_the_right_file(deps: IndexingDeps, session_factory: sessio
             store=deps.store,
             embedder=deps.embedder,
             repository_id=repo.id,
+            snapshot_id=repo.active_snapshot_id,
             query="how does authenticate check the password hash",
             top_k=3,
             min_score=0.1,

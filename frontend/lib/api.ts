@@ -10,6 +10,10 @@ export interface Job {
   files_indexed: number;
   chunks_total: number;
   chunks_embedded: number;
+  /** Incremental indexing: files unchanged since the previous snapshot, and vectors reused. */
+  files_reused?: number;
+  chunks_reused?: number;
+  snapshot_id?: string | null;
   error: string | null;
   created_at: string;
   started_at: string | null;

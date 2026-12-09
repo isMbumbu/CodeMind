@@ -45,7 +45,8 @@ function Pipeline({ job }: { job: Job }) {
       at: job.finished_at,
       detail:
         job.finished_at && job.started_at
-          ? `took ${duration(job.started_at, job.finished_at)} · ${job.files_indexed} files · ${job.chunks_embedded}/${job.chunks_total} chunks embedded`
+          ? `took ${duration(job.started_at, job.finished_at)} · ${job.files_indexed} files · ${job.chunks_embedded}/${job.chunks_total} chunks indexed` +
+            (job.chunks_reused ? ` · ${job.chunks_reused} vectors reused (${job.files_reused} unchanged files)` : "")
           : undefined,
       state: job.finished_at ? (job.status === "failed" ? "failed" : "done") : "todo",
     },
