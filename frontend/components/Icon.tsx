@@ -28,6 +28,21 @@ const PATHS = {
     </>
   ),
   chevronRight: <path d="m9.5 6 6 6-6 6" />,
+  graph: (
+    <>
+      <circle cx="6" cy="6" r="2.25" />
+      <circle cx="18" cy="8" r="2.25" />
+      <circle cx="9" cy="18" r="2.25" />
+      <path d="M8.2 6.6 15.8 7.4M7 8.1l1.4 7.7M16.5 9.8l-5.6 6.6" />
+    </>
+  ),
+  impact: (
+    <>
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="12" cy="12" r="5.5" />
+      <path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2" />
+    </>
+  ),
   chevronDown: <path d="m6 9.5 6 6 6-6" />,
   search: (
     <>

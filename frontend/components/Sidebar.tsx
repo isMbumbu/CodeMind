@@ -10,7 +10,7 @@ import { FileExplorer } from "./FileExplorer";
 import { Icon, type IconName } from "./Icon";
 import { Skeleton, StateDot } from "./ui";
 
-export type View = "overview" | "workspace" | "file" | "settings";
+export type View = "overview" | "architecture" | "workspace" | "impact" | "file" | "settings";
 
 interface Props {
   repos: Repository[];
@@ -33,7 +33,9 @@ const STATE_TEXT = { ready: "Indexed", indexing: "Indexing", failed: "Failed", p
 
 const NAV: { view: Exclude<View, "file">; label: string; icon: IconName }[] = [
   { view: "overview", label: "Overview", icon: "overview" },
+  { view: "architecture", label: "Architecture", icon: "graph" },
   { view: "workspace", label: "AI Workspace", icon: "chat" },
+  { view: "impact", label: "Change Impact", icon: "impact" },
   { view: "settings", label: "Settings", icon: "settings" },
 ];
 
@@ -179,7 +181,7 @@ export function Sidebar(props: Props) {
 
       <div className="side-section recent">
         <div className="side-label">
-          <span>Recent questions</span>
+          <span>Recent analysis</span>
         </div>
         {questions.length === 0 ? (
           <p className="side-empty">Questions you ask appear here.</p>

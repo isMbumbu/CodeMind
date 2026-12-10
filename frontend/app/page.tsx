@@ -7,6 +7,8 @@ import { ContextPanel } from "../components/ContextPanel";
 import { FileView } from "../components/FileView";
 import { Icon } from "../components/Icon";
 import { Kbd } from "../components/ui";
+import { ArchitectureView } from "../components/ArchitectureView";
+import { ImpactView } from "../components/ImpactView";
 import { OverviewView } from "../components/OverviewView";
 import { SettingsView } from "../components/SettingsView";
 import { StatusBar } from "../components/StatusBar";
@@ -45,6 +47,8 @@ export default function Home() {
   const [tabs, setTabs] = useState<string[]>([]);
   const [focus, setFocus] = useState<{ messageId: string; citation: number | null } | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [archModule, setArchModule] = useState<string | null>(null);
+  const [impactTarget, setImpactTarget] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
@@ -80,6 +84,8 @@ export default function Home() {
     setFocus(null);
     setOpenFile(null);
     setTabs([]);
+    setArchModule(null);
+    setImpactTarget(null);
     setView((v) => (v === "file" ? "workspace" : v));
     setSidebarOpen(false);
   }, []);
@@ -211,7 +217,9 @@ export default function Home() {
 
   const titles: Record<View, string> = {
     overview: "Overview",
+    architecture: "Architecture",
     workspace: "AI Workspace",
+    impact: "Change Impact",
     file: openFile?.path.split("/").pop() ?? "File",
     settings: "Settings",
   };
@@ -288,6 +296,45 @@ export default function Home() {
               setView("workspace");
               requestAnimationFrame(() => composerRef.current?.focus());
             }}
+            onOpenModule={(m) => {
+              setArchModule(m || null);
+              setView("architecture");
+            }}
+          />
+        )}
+
+        {(view === "architecture" || view === "impact") && !selected && (
+          <OverviewView
+            repo={null}
+            loaded={loaded}
+            files={files}
+            onIndex={indexRepository}
+            onReindex={() => undefined}
+            onDelete={() => undefined}
+            onOpenFile={() => undefined}
+            onAsk={() => undefined}
+            onOpenModule={() => undefined}
+          />
+        )}
+
+        {view === "architecture" && selected && (
+          <ArchitectureView
+            repo={selected}
+            files={files}
+            module={archModule}
+            onSelectModule={setArchModule}
+            onOpenFile={(p) => openPath(p)}
+            onAsk={prefill}
+          />
+        )}
+
+        {view === "impact" && selected && (
+          <ImpactView
+            files={files}
+            target={impactTarget}
+            onTarget={setImpactTarget}
+            onOpenFile={(p) => openPath(p)}
+            onAsk={prefill}
           />
         )}
 
@@ -339,6 +386,7 @@ export default function Home() {
               onDelete={() => undefined}
               onOpenFile={() => undefined}
               onAsk={() => undefined}
+              onOpenModule={() => undefined}
             />
           ) : (
             <section className="view workspace" aria-label={`Conversation about ${selected.full_name}`}>

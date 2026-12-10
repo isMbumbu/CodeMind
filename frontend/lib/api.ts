@@ -31,7 +31,21 @@ export interface Repository {
   chunk_count: number;
   created_at: string;
   indexed_at: string | null;
+  /** The snapshot being served; null until the first index succeeds. */
+  active_snapshot_id?: string | null;
   latest_job: Job | null;
+}
+
+/** One indexed commit of a repository. */
+export interface Snapshot {
+  id: string;
+  commit_sha: string;
+  status: "building" | "ready";
+  file_count: number;
+  chunk_count: number;
+  created_at: string;
+  indexed_at: string | null;
+  active: boolean;
 }
 
 export interface Citation {
@@ -107,6 +121,7 @@ export const api = {
   deleteRepository: (id: string) => request<null>(`/api/repositories/${id}`, { method: "DELETE" }),
   getJob: (id: string) => request<Job>(`/api/jobs/${id}`),
   meta: () => request<Meta>("/api/meta"),
+  listSnapshots: (id: string) => request<Snapshot[]>(`/api/repositories/${id}/snapshots`),
   listFiles: (id: string) => request<SourceFile[]>(`/api/repositories/${id}/files`),
   getFile: (id: string, path: string) =>
     request<SourceFileContent>(`/api/repositories/${id}/file?path=${encodeURIComponent(path)}`),
