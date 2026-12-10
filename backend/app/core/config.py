@@ -4,6 +4,8 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core.privacy import DEFAULT_LOCAL_HOSTS, is_local_url
+
 # Output dimensions of the embedding models we support out of the box.
 # Any other model must set EMBEDDING_DIMENSIONS explicitly.
 KNOWN_EMBEDDING_DIMENSIONS = {
@@ -94,6 +96,9 @@ class Settings(BaseSettings):
     # Change analysis reads pull requests and files from GitHub. Without a token GitHub allows 60 API
     # requests an hour per IP address; a token with no scopes raises that to 5,000. Never commit it.
     github_token: str = ""
+
+    # Private repositories' code is only sent to model servers on these hosts (see app/core/privacy).
+    local_model_hosts: list[str] = list(DEFAULT_LOCAL_HOSTS)
     change_max_files: int = Field(default=300, ge=1, le=1000)
 
     # Retrieval. The threshold is uncalibrated until the retrieval evaluation runs.
@@ -137,6 +142,16 @@ class Settings(BaseSettings):
     @property
     def auth_enabled(self) -> bool:
         return bool(self.github_client_id)
+
+    @property
+    def chat_is_local(self) -> bool:
+        """Questions are answered by a model on this machine (the chat client's fallbacks)."""
+        return is_local_url(self.chat_base_url or self.openai_base_url, self.local_model_hosts)
+
+    @property
+    def embeddings_are_local(self) -> bool:
+        """Code is embedded by a model on this machine (the embedding client's fallbacks)."""
+        return is_local_url(self.embedding_base_url or self.openai_base_url, self.local_model_hosts)
 
     @property
     def vector_size(self) -> int:

@@ -301,6 +301,17 @@ def _build_snapshot(
         db.commit()
         logger.info("Serving %s at %s with keyword search while it embeds", repo.full_name, commit_sha[:12])
 
+    if repo.private and not deps.settings.embeddings_are_local:
+        # Private code is never sent to a hosted embedding model (app/core/privacy.py): the
+        # snapshot is served with keyword search only.
+        if not served_early:
+            _activate(repo, snapshot, commit_sha, len(files), len(chunks), utcnow())
+        repo.status = RepositoryStatus.READY
+        job.status, job.finished_at = JobStatus.SUCCEEDED, utcnow()
+        db.commit()
+        logger.info("Indexed private %s with keyword search only (hosted embedding model)", repo.full_name)
+        return
+
     deps.store.ensure_collection()
     to_embed = [c for c in chunks if c.id not in copied_from]
     copies = [c for c in chunks if c.id in copied_from]

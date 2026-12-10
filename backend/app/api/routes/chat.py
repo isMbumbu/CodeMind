@@ -11,6 +11,7 @@ from app.api.deps import get_viewer, readable_repository
 from app.api.schemas import ChatRequest, ChatResponse, Citation
 from app.auth.service import QuotaExceeded, Viewer, release_question, reserve_question
 from app.core.config import Settings, get_settings
+from app.core.privacy import PRIVATE_CHAT_REFUSED
 from app.core.providers import get_chat_model, get_embedder, get_keyword_cache, get_vector_store
 from app.db.models import Repository, Snapshot
 from app.db.session import get_db
@@ -53,6 +54,11 @@ def chat(
     viewer: Viewer = Depends(get_viewer),
 ) -> ChatResponse:
     repo = readable_repository(db, viewer, request.repository_id)
+    if repo.private and not settings.chat_is_local:
+        # Private code never goes to a hosted model (app/core/privacy.py); checked before any quota.
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, {"code": "private_hosted_model", "message": PRIVATE_CHAT_REFUSED}
+        )
     snapshot = db.get(Snapshot, repo.active_snapshot_id) if repo.active_snapshot_id else None
     if snapshot is None:
         # Questions work as soon as a snapshot's files are saved; until then there is nothing to search.
