@@ -33,6 +33,9 @@ from app.worker.dispatch import get_job_dispatcher
 from tests.fakes import FakeChatModel, FakeEmbedder, LocalFetcher, RecordingDispatcher
 from tests.fixture_repo import build_fixture_repo
 
+# Sample repositories analysed by the tests; their own test files are data, not tests to run.
+collect_ignore_glob = ["fixtures/*"]
+
 
 @pytest.fixture
 def settings() -> Settings:
