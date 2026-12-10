@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import auth, chat, files, health, meta, repositories
+from app.api.routes import auth, chat, code, files, health, meta, repositories
 from app.core.config import get_settings
 from app.core.logging import configure_logging, request_id_var
 from app.core.providers import ConfigurationError
@@ -56,6 +56,7 @@ def create_app() -> FastAPI:
     app.include_router(repositories.router, prefix="/api")
     app.include_router(chat.router, prefix="/api")
     app.include_router(files.router, prefix="/api")
+    app.include_router(code.router, prefix="/api")
     app.include_router(meta.router, prefix="/api")
     return app
 

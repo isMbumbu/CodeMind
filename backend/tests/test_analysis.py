@@ -310,3 +310,16 @@ def test_tsconfig_aliases_tolerate_comments_and_trailing_commas() -> None:
         }
     )
     assert aliases == [("@/", "frontend/")]
+
+
+def test_packages_resolve_without_init_files() -> None:
+    """Empty __init__.py files are not indexed, and namespace packages have none."""
+    graph = analyze(
+        {
+            "svc/app/main.py": "from app.api import orders\napp = FastAPI()\napp.include_router(orders.router, prefix='/api')\n",
+            "svc/app/api/orders.py": "router = APIRouter()\n@router.get('/orders')\ndef list_orders():\n    return []\n",
+        }
+    )
+    assert "route:GET /api/orders" in graph.routes
+    assert ("file:svc/app/main.py", "file:svc/app/api/orders.py") in edges(graph, "imports")
+    assert not any(p.endswith("__init__.py") for p in graph.files)

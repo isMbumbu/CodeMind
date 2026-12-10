@@ -200,6 +200,28 @@ class SourceFile(Base):
     size_bytes: Mapped[int] = mapped_column(Integer)
     line_count: Mapped[int] = mapped_column(Integer)
     content: Mapped[str] = mapped_column(Text)
+    # Static-analysis facts (definitions, imports, calls, routes...) as JSON, and the analyzer
+    # version that produced them: an unchanged file in the next snapshot reuses them.
+    facts: Mapped[str | None] = mapped_column(Text)
+    facts_version: Mapped[str | None] = mapped_column(String(32))
+
+
+class SnapshotGraph(Base):
+    """The code graph of one snapshot, linked from its files' facts. Rebuilt when the analyzer
+    version changes; deleted with the snapshot."""
+
+    __tablename__ = "snapshot_graphs"
+
+    snapshot_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("snapshots.id", ondelete="CASCADE"), primary_key=True
+    )
+    analyzer_version: Mapped[str] = mapped_column(String(32))
+    data: Mapped[str] = mapped_column(Text)
+    file_count: Mapped[int] = mapped_column(Integer, default=0)  # files with facts
+    symbol_count: Mapped[int] = mapped_column(Integer, default=0)
+    edge_count: Mapped[int] = mapped_column(Integer, default=0)
+    build_ms: Mapped[int] = mapped_column(Integer, default=0)
+    built_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Chunk(Base):

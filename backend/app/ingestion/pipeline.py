@@ -16,6 +16,9 @@ from datetime import datetime
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.analysis.extract import ANALYZED_LANGUAGES
+from app.analysis.facts import ANALYZER_VERSION, FileFacts
+from app.analysis.service import analyze_file, is_config, store_graph
 from app.core.config import Settings
 from app.db.models import (
     Chunk,
@@ -195,20 +198,29 @@ def _build_snapshot(
 
     # Unchanged files: same path and same content hash in the reusable snapshot.
     previous_files: dict[str, tuple[str, uuid.UUID]] = {}
+    previous_facts: dict[str, tuple[str, str]] = {}  # path -> (sha256, facts JSON) of this analyzer
     previous_chunks: dict[uuid.UUID, list[Chunk]] = defaultdict(list)
     if reusable is not None:
-        for path, sha256, file_id in db.execute(
-            select(SourceFile.path, SourceFile.sha256, SourceFile.id).where(
-                SourceFile.snapshot_id == reusable.id
-            )
+        for path, sha256, file_id, facts_json, facts_version in db.execute(
+            select(
+                SourceFile.path,
+                SourceFile.sha256,
+                SourceFile.id,
+                SourceFile.facts,
+                SourceFile.facts_version,
+            ).where(SourceFile.snapshot_id == reusable.id)
         ):
             previous_files[path] = (sha256, file_id)
+            if facts_json and facts_version == ANALYZER_VERSION:
+                previous_facts[path] = (sha256, facts_json)
         for old in db.scalars(
             select(Chunk).where(Chunk.snapshot_id == reusable.id).order_by(Chunk.start_line)
         ):
             previous_chunks[old.file_id].append(old)
 
     files: list[SourceFile] = []
+    file_facts: dict[str, FileFacts] = {}
+    configs: dict[str, str] = {}
     chunks: list[Chunk] = []
     copied_from: dict[uuid.UUID, uuid.UUID] = {}  # new chunk id -> reused chunk id (= its point id)
     for doc in documents:
@@ -224,6 +236,18 @@ def _build_snapshot(
             content=doc.content,
         )
         files.append(source_file)
+        # Static analysis: an unchanged file keeps its facts; others are parsed (milliseconds each).
+        if is_config(doc.path):
+            configs[doc.path] = doc.content
+        reused_facts = previous_facts.get(doc.path)
+        if reused_facts is not None and reused_facts[0] == doc.sha256:
+            source_file.facts, source_file.facts_version = reused_facts[1], ANALYZER_VERSION
+            file_facts[doc.path] = FileFacts.from_json(reused_facts[1])
+        elif doc.language in ANALYZED_LANGUAGES and (
+            found := analyze_file(doc.path, doc.language, doc.content)
+        ):
+            source_file.facts, source_file.facts_version = found.to_json(), ANALYZER_VERSION
+            file_facts[doc.path] = found
         previous = previous_files.get(doc.path)
         if previous is not None and previous[0] == doc.sha256 and previous_chunks.get(previous[1]):
             job.files_reused += 1
@@ -249,6 +273,19 @@ def _build_snapshot(
 
     db.add_all(files)
     db.flush()
+    try:
+        _graph, stats = store_graph(db, snapshot.id, file_facts, configs)
+        logger.info(
+            "Code graph for %s: %d definitions, %d edges (%d ms)",
+            repo.full_name,
+            stats.symbols,
+            stats.edges,
+            stats.build_ms,
+        )
+    except Exception:  # the graph is an addition: indexing and answering work without it
+        logger.exception(
+            "Building the code graph of %s failed; it will be retried on first use", repo.full_name
+        )
     db.add_all(chunks)
     job.status = JobStatus.EMBEDDING
     job.files_indexed, job.chunks_total = len(files), len(chunks)

@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from typing import Literal
 
 from app.analysis.graph import CodeGraph, Confidence, Edge, file_key, is_test_path
 
@@ -256,9 +257,12 @@ def trace(index: GraphIndex, start: str, max_depth: int = 8) -> tuple[TraceNode,
 # ─── Assessments ───
 
 
+FindingKind = Literal["cycle", "unused", "untested", "unmatched_request", "parse_error"]
+
+
 @dataclass(frozen=True)
 class Finding:
-    kind: str  # cycle | unused | untested | unmatched_request | parse_error
+    kind: FindingKind
     nodes: tuple[str, ...]
     confidence: Confidence
     message: str

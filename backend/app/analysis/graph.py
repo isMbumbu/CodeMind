@@ -174,8 +174,16 @@ def _segments_match(route: str, request: str) -> bool:
 
 
 class _Linker:
-    def __init__(self, facts: dict[str, FileFacts], aliases: list[tuple[str, str]]) -> None:
+    def __init__(
+        self,
+        facts: dict[str, FileFacts],
+        aliases: list[tuple[str, str]],
+        virtual: frozenset[str] = frozenset(),
+    ) -> None:
         self.facts = facts
+        # Package markers that are not real files here (empty __init__.py files are not indexed, and
+        # namespace packages have none): imports resolve through them, but they are not graph nodes.
+        self.virtual = virtual
         self.aliases = aliases  # (specifier prefix, repository directory), e.g. ("@/", "frontend/")
         self.graph = CodeGraph()
         self.by_file: dict[str, dict[str, Symbol]] = {
@@ -205,6 +213,8 @@ class _Linker:
         detail: str | None = None,
     ) -> None:
         if source == target:
+            return
+        if self.virtual and (source[5:] in self.virtual or target[5:] in self.virtual):
             return
         key = (kind, source, target)
         if key in self.seen_edges:  # one edge per relationship; the first occurrence is the evidence
@@ -422,6 +432,8 @@ class _Linker:
     def link(self) -> CodeGraph:
         g = self.graph
         for path, f in self.facts.items():
+            if path in self.virtual:
+                continue
             g.files[path] = f.language
             if f.error:
                 g.parse_errors[path] = f.error
@@ -721,5 +733,22 @@ def tsconfig_aliases(configs: dict[str, str]) -> list[tuple[str, str]]:
     return sorted(aliases, key=lambda a: -len(a[0]))
 
 
+def _package_markers(facts: dict[str, FileFacts]) -> dict[str, FileFacts]:
+    """An empty __init__.py for every directory holding Python files that has none in `facts`."""
+    markers: dict[str, FileFacts] = {}
+    for path, f in facts.items():
+        if f.language != "python":
+            continue
+        directory = posixpath.dirname(path)
+        while directory:
+            init = f"{directory}/__init__.py"
+            if init in facts or init in markers:
+                break
+            markers[init] = FileFacts(path=init, language="python")
+            directory = posixpath.dirname(directory)
+    return markers
+
+
 def build_graph(facts: dict[str, FileFacts], configs: dict[str, str] | None = None) -> CodeGraph:
-    return _Linker(facts, tsconfig_aliases(configs or {})).link()
+    markers = _package_markers(facts)
+    return _Linker({**facts, **markers}, tsconfig_aliases(configs or {}), frozenset(markers)).link()
