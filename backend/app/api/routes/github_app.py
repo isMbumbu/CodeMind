@@ -18,8 +18,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_viewer, require_user, set_cookie
-from app.api.routes.repositories import repo_out, start_indexing
+from app.api.deps import get_viewer, ip_limit, rate_limit, require_user, set_cookie
+from app.api.routes.repositories import check_repository_cap, repo_out, start_indexing
 from app.api.schemas import IndexingAccepted, JobOut
 from app.auth.service import Viewer
 from app.core.config import Settings, get_settings
@@ -186,6 +186,7 @@ def register(
         "default_events": [],
     }
     state = secrets.token_urlsafe(24)
+    nonce = secrets.token_urlsafe(16)
     action = f"{WEB}/settings/apps/new?{urlencode({'state': state})}"
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Create the CodeMind GitHub App</title></head>
@@ -197,14 +198,19 @@ metadata and pull requests. You can rename it there.</p>
 <input type="hidden" name="manifest" value="{html.escape(json.dumps(manifest))}">
 <button type="submit">Continue to GitHub</button>
 </form>
-<script>document.getElementById("manifest").submit()</script>
+<script nonce="{nonce}">document.getElementById("manifest").submit()</script>
 </body></html>"""
     response = HTMLResponse(page)
+    # Only this page's own script may run, and its form may only post to GitHub.
+    response.headers["Content-Security-Policy"] = (
+        f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; "
+        f"form-action {WEB}; frame-ancestors 'none'; base-uri 'none'"
+    )
     set_cookie(response, STATE_COOKIE, state, settings, STATE_MAX_AGE)
     return response
 
 
-@router.get("/created")
+@router.get("/created", dependencies=[Depends(ip_limit("sign_ins"))])
 def created(
     request: Request,
     code: str = "",
@@ -233,7 +239,7 @@ def created(
     return response
 
 
-@router.get("/connect")
+@router.get("/connect", dependencies=[Depends(ip_limit("sign_ins"))])
 def connect(
     db: Session = Depends(get_db),
     viewer: Viewer = Depends(get_viewer),
@@ -257,7 +263,7 @@ def connect(
     return response
 
 
-@router.get("/callback")
+@router.get("/callback", dependencies=[Depends(ip_limit("sign_ins"))])
 def callback(
     request: Request,
     code: str = "",
@@ -342,7 +348,12 @@ def repositories(
     return out
 
 
-@router.post("/repositories", status_code=status.HTTP_202_ACCEPTED, response_model=IndexingAccepted)
+@router.post(
+    "/repositories",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=IndexingAccepted,
+    dependencies=[Depends(rate_limit("indexing"))],
+)
 def add_repository(
     request: AddRepositoryRequest,
     db: Session = Depends(get_db),
@@ -372,6 +383,7 @@ def add_repository(
         select(Repository).where(Repository.owner_id == viewer.user.id, Repository.full_name == wanted)
     ).first()
     if repo is None:
+        check_repository_cap(db, viewer, settings)
         repo = Repository(
             owner_id=viewer.user.id,
             full_name=wanted,

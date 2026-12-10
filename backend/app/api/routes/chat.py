@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.analysis.service import graph_index
 from app.answering.llm import ChatModel, LLMError
 from app.answering.service import Turn, answer_question, retrieval_query
-from app.api.deps import get_viewer, readable_repository
+from app.api.deps import get_viewer, rate_limit, readable_repository
 from app.api.schemas import ChatRequest, ChatResponse, Citation
 from app.auth.service import QuotaExceeded, Viewer, release_question, reserve_question
 from app.core.config import Settings, get_settings
@@ -42,7 +42,7 @@ def _graph_context(db: Session, snapshot: Snapshot, question: str) -> GraphConte
         return GraphContext()
 
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post("/chat", response_model=ChatResponse, dependencies=[Depends(rate_limit("questions"))])
 def chat(
     request: ChatRequest,
     db: Session = Depends(get_db),

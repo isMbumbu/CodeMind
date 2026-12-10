@@ -282,6 +282,65 @@ shortly before they expire, and never stored. Clones receive the token through g
 configuration, never on the command line, in the URL or in `.git/config`. The clone is deleted
 after indexing. See [ADR 0010](docs/decisions/0010-github-app-and-private-code.md).
 
+## Hosting and protection
+
+Anyone with a GitHub account can sign in to a hosted CodeMind. Each user gets the following,
+without being an admin:
+- their own repositories, public ones by URL;
+- private and organization repositories, by installing the server's GitHub App;
+- questions (daily quota), Change Risk, Change Impact and Architecture.
+
+Admins (`ADMIN_GITHUB_IDS`) additionally manage the demo repositories and register the GitHub App
+once per server.
+
+**How the API protects itself** (details in [ADR 0011](docs/decisions/0011-api-protection.md)):
+- **Isolation.** Private repositories are visible only to their owner. Another user, or a visitor
+  who isn't signed in, gets 404.
+- **Requests from other sites.** POST, PUT, PATCH and DELETE requests sent by a browser on another
+  site are refused (the `Origin` check). Session cookies are also `HttpOnly` and `SameSite`.
+- **Rate limits** (Redis), per user, or per IP address for visitors. Admins are exempt. An exceeded
+  limit returns `429` with `Retry-After`.
+
+  | Limit | Default |
+  |---|---|
+  | API requests | 300 a minute |
+  | Sign-ins | 20 a minute per IP |
+  | Questions | 10 a minute |
+  | Adding or re-indexing repositories | 20 an hour |
+  | Change reports | 30 an hour, one at a time |
+  | Repositories per user | 25 |
+
+- **Request bodies** larger than 256 KB are refused.
+- **Security headers** on every response: no MIME sniffing, no framing, no referrer, no caching, a
+  deny-all content security policy, and HSTS in production.
+- **The API port** is published on `127.0.0.1` only. A reverse proxy serves it publicly.
+
+**Deploying.** Put the frontend and the API behind an HTTPS reverse proxy (Caddy, nginx or a
+platform's load balancer), ideally on one site: `codemind.example.com` plus `api.codemind.example.com`.
+Then set:
+
+```env
+PUBLIC_API_URL=https://api.codemind.example.com   # https turns on production mode
+FRONTEND_URL=https://codemind.example.com
+CORS_ORIGINS=["https://codemind.example.com"]
+COOKIE_SECURE=true
+TRUSTED_PROXIES=["10.0.0.0/8"]                    # your proxy's address(es)
+ADMIN_GITHUB_IDS=[123456]                        # your GitHub user id: gh api user --jq .id
+```
+
+- **Production mode refuses to start** without secure cookies and an HTTPS frontend, and hides
+  `/docs`.
+- **The frontend is rebuilt** with `PUBLIC_API_URL`, which is the address the browser calls.
+- **Create a new GitHub OAuth App** for the domain, with callback
+  `https://api.codemind.example.com/api/auth/github/callback`.
+- **Register the GitHub App again** from the hosted site (Settings), so its addresses point at the
+  domain.
+- **Frontend and API on different sites** (for example two platforms' default domains): set
+  `COOKIE_SAMESITE=none`. Prefer a shared site.
+
+AI questions about private repositories need a chat model running on the server itself, because
+private code is never sent to a hosted model. Public repositories work with any provider.
+
 ## Known limitations
 
 - Private repositories need the GitHub App. Pull request comments and webhooks (analysing each pull

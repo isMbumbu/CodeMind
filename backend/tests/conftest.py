@@ -22,7 +22,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.config import Settings, get_settings
-from app.core.providers import get_chat_model, get_embedder, get_vector_store
+from app.core.providers import get_chat_model, get_embedder, get_rate_limiter, get_vector_store
+from app.core.ratelimit import MemoryRateLimiter
 from app.db.models import Base
 from app.db.session import get_db
 from app.ingestion.pipeline import IndexingDeps, run_index_job
@@ -110,12 +111,18 @@ def dispatcher(deps: IndexingDeps) -> RecordingDispatcher:
 
 
 @pytest.fixture
+def limiter() -> MemoryRateLimiter:
+    return MemoryRateLimiter()
+
+
+@pytest.fixture
 def client(
     session_factory: sessionmaker[Session],
     store: QdrantVectorStore,
     embedder: FakeEmbedder,
     chat_model: FakeChatModel,
     dispatcher: RecordingDispatcher,
+    limiter: MemoryRateLimiter,
 ) -> Iterator[TestClient]:
     def _db() -> Iterator[Session]:
         with session_factory() as db:
@@ -128,6 +135,7 @@ def client(
             get_embedder: lambda: embedder,
             get_chat_model: lambda: chat_model,
             get_job_dispatcher: lambda: dispatcher,
+            get_rate_limiter: lambda: limiter,
         }
     )
     with TestClient(app) as test_client:

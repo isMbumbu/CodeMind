@@ -111,14 +111,21 @@ class Viewer:
             self.local or repo.owner_id is None or (self.user is not None and repo.owner_id == self.user.id)
         )
 
-    def can_manage(self, repo: Repository, admins: list[str]) -> bool:
+    def can_manage(self, repo: Repository) -> bool:
         if self.local:
             return True
         if self.user is None:
             return False
         if repo.owner_id is None:  # demos: only admins
-            return self.admin or self.user.login.lower() in {a.lower() for a in admins}
+            return self.admin
         return repo.owner_id == self.user.id
+
+    @property
+    def subject(self) -> str:
+        """Who rate limits count against: the user, else the (hashed) IP address."""
+        if self.user is not None:
+            return f"user:{self.user.id}"
+        return f"ip:{self.ip_hash or self.visitor_id or 'unknown'}"
 
 
 # ---------------------------------------------------------------- quotas

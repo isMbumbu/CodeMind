@@ -22,18 +22,32 @@ x-backend-env: &backend-env
   GITHUB_TOKEN: ${GITHUB_TOKEN:-}
   DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}
   FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+  CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:3000"]}'
   PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
   COOKIE_SECURE: ${COOKIE_SECURE:-false}
   ANON_FREE_QUESTIONS: ${ANON_FREE_QUESTIONS:-2}
   ANON_QUESTIONS_PER_IP_PER_DAY: ${ANON_QUESTIONS_PER_IP_PER_DAY:-10}
   USER_DAILY_QUESTIONS: ${USER_DAILY_QUESTIONS:-30}
   ADMIN_GITHUB_LOGINS: ${ADMIN_GITHUB_LOGINS:-[]}
+  ADMIN_GITHUB_IDS: ${ADMIN_GITHUB_IDS:-[]}
+  # Protection (see README "Hosting"). Blank means the built-in default.
+  COOKIE_SAMESITE: ${COOKIE_SAMESITE:-lax}
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-[]}
+  EXPOSE_DOCS: ${EXPOSE_DOCS:-}
+  RATE_LIMITS_ENABLED: ${RATE_LIMITS_ENABLED:-}
+  RATE_LIMIT_REQUESTS_PER_MINUTE: ${RATE_LIMIT_REQUESTS_PER_MINUTE:-300}
+  RATE_LIMIT_SIGN_INS_PER_MINUTE: ${RATE_LIMIT_SIGN_INS_PER_MINUTE:-20}
+  RATE_LIMIT_QUESTIONS_PER_MINUTE: ${RATE_LIMIT_QUESTIONS_PER_MINUTE:-10}
+  RATE_LIMIT_INDEXING_PER_HOUR: ${RATE_LIMIT_INDEXING_PER_HOUR:-20}
+  RATE_LIMIT_CHANGE_REPORTS_PER_HOUR: ${RATE_LIMIT_CHANGE_REPORTS_PER_HOUR:-30}
+  MAX_REPOSITORIES_PER_USER: ${MAX_REPOSITORIES_PER_USER:-25}
 
 services:
   api:
     build: ./backend
     environment: *backend-env
-    ports: ["8000:8000"]
+    # Loopback only: a reverse proxy (or the browser on this machine) reaches it; not the network.
+    ports: ["127.0.0.1:8000:8000"]
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -51,7 +65,8 @@ services:
   frontend:
     build:
       context: ./frontend
-      args: {NEXT_PUBLIC_API_URL: "http://localhost:8000"}
+      # The browser calls the API at this address, so it is built into the frontend.
+      args: {NEXT_PUBLIC_API_URL: "${PUBLIC_API_URL:-http://localhost:8000}"}
     ports: ["127.0.0.1:3000:3000"]
     depends_on:
       api: {condition: service_started}
