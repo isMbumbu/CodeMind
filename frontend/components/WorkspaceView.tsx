@@ -86,7 +86,9 @@ export function WorkspaceView(props: Props) {
   const me = useMe();
   const mode = searchMode(repo);
   const locked = needsSignIn(me);
-  const askable = mode !== "none" && !locked;
+  // Private code is never sent to a hosted model: the API refuses, so don't offer the box.
+  const privateOff = repo.answers_available === false;
+  const askable = mode !== "none" && !locked && !privateOff;
   const usage = me?.usage;
   const examples = useExampleQuestions(files);
   const groups = (["Understand", "Assess", "Change"] as const).map((g) => ({
@@ -187,6 +189,12 @@ export function WorkspaceView(props: Props) {
             <Icon name="search" size={12} /> Keyword search until semantic search is ready
           </p>
         )}
+        {privateOff && (
+          <p className="composer-note">
+            <Icon name="lock" size={12} /> Private code is never sent to a hosted AI model, so questions are off for
+            this repository. Change Risk, Change Impact and Architecture work in full.
+          </p>
+        )}
         {!empty && locked && (
           <p className="composer-note">{"You've used your free questions. Sign in with GitHub to keep asking."}</p>
         )}
@@ -200,7 +208,9 @@ export function WorkspaceView(props: Props) {
           placeholder={
             locked
               ? "Sign in with GitHub to keep asking"
-              : askable
+              : privateOff
+                ? "Questions are off for private code (hosted AI model)"
+                : askable
                 ? `Ask about ${repo.full_name}…`
                 : "Available as soon as the files are read"
           }

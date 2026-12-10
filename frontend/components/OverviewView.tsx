@@ -317,6 +317,14 @@ export function OverviewView({
                   demo
                 </span>
               )}
+              {repo.private && (
+                <span
+                  className="tag tag-private"
+                  title="Private: visible only to you, and never sent to a hosted AI model"
+                >
+                  <Icon name="lock" size={10} /> private
+                </span>
+              )}
               {repo.indexed_at && (
                 <span className="muted">
                   indexed {relativeTime(repo.indexed_at)}

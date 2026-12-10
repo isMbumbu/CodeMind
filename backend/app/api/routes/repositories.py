@@ -29,10 +29,11 @@ def _latest_job(db: Session, repository_id: uuid.UUID) -> IndexJob | None:
     ).first()
 
 
-def _repo_out(db: Session, repo: Repository, viewer: Viewer, settings: Settings) -> RepositoryOut:
+def repo_out(db: Session, repo: Repository, viewer: Viewer, settings: Settings) -> RepositoryOut:
     out = RepositoryOut.model_validate(repo)
     out.is_demo = repo.owner_id is None and not viewer.local
     out.can_manage = viewer.can_manage(repo, settings.admin_github_logins)
+    out.answers_available = not repo.private or settings.chat_is_local
     job = _latest_job(db, repo.id)
     out.latest_job = JobOut.model_validate(job) if job else None
     snapshot = db.get(Snapshot, repo.active_snapshot_id) if repo.active_snapshot_id else None
@@ -47,7 +48,7 @@ def _manageable(db: Session, viewer: Viewer, settings: Settings, repository_id: 
     return repo
 
 
-def _start_indexing(db: Session, repo: Repository, dispatcher: JobDispatcher) -> IndexJob:
+def start_indexing(db: Session, repo: Repository, dispatcher: JobDispatcher) -> IndexJob:
     """Queue a job unless one is already active for this repository (idempotent)."""
     latest = _latest_job(db, repo.id)
     if latest is not None and JobStatus(latest.status).is_active:
@@ -88,8 +89,8 @@ def create_repository(
         repo = Repository(owner_id=owner_id, full_name=ref.full_name, name=ref.name, source_url=ref.html_url)
         db.add(repo)
         db.commit()
-    job = _start_indexing(db, repo, dispatcher)
-    return IndexingAccepted(repository=_repo_out(db, repo, viewer, settings), job=JobOut.model_validate(job))
+    job = start_indexing(db, repo, dispatcher)
+    return IndexingAccepted(repository=repo_out(db, repo, viewer, settings), job=JobOut.model_validate(job))
 
 
 @router.get("/repositories", response_model=list[RepositoryOut])
@@ -105,7 +106,7 @@ def list_repositories(
         query = query.where(
             or_(Repository.owner_id.is_(None), mine) if mine is not None else Repository.owner_id.is_(None)
         )
-    return [_repo_out(db, r, viewer, settings) for r in db.scalars(query).all()]
+    return [repo_out(db, r, viewer, settings) for r in db.scalars(query).all()]
 
 
 @router.get("/repositories/{repository_id}", response_model=RepositoryOut)
@@ -115,7 +116,7 @@ def get_repository(
     viewer: Viewer = Depends(get_viewer),
     settings: Settings = Depends(get_settings),
 ) -> RepositoryOut:
-    return _repo_out(db, readable_repository(db, viewer, repository_id), viewer, settings)
+    return repo_out(db, readable_repository(db, viewer, repository_id), viewer, settings)
 
 
 @router.get("/repositories/{repository_id}/snapshots", response_model=list[SnapshotOut])
@@ -147,8 +148,8 @@ def reindex_repository(
     settings: Settings = Depends(get_settings),
 ) -> IndexingAccepted:
     repo = _manageable(db, viewer, settings, repository_id)
-    job = _start_indexing(db, repo, dispatcher)
-    return IndexingAccepted(repository=_repo_out(db, repo, viewer, settings), job=JobOut.model_validate(job))
+    job = start_indexing(db, repo, dispatcher)
+    return IndexingAccepted(repository=repo_out(db, repo, viewer, settings), job=JobOut.model_validate(job))
 
 
 @router.delete("/repositories/{repository_id}", status_code=status.HTTP_204_NO_CONTENT)

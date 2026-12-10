@@ -32,6 +32,8 @@ from app.db.models import (
     utcnow,
 )
 from app.embeddings.base import Embedder, EmbeddingError
+from app.github_app.api import GitHubAppError
+from app.github_app.service import AppNotConfigured, InstallationTokens, InstallationUnavailable
 from app.ingestion.chunking import window_chunks
 from app.ingestion.fetch import FetchError, RepositoryFetcher
 from app.ingestion.files import IngestionLimitExceeded, SourceDocument, collect_source_files
@@ -66,6 +68,19 @@ class IndexingDeps:
     store: QdrantVectorStore
     tokenizer: Tokenizer
     settings: Settings
+    # Read-only tokens for private repositories (None when the GitHub App is not enabled).
+    tokens: InstallationTokens | None = None
+
+
+def _read_token(db: Session, repo: Repository, deps: IndexingDeps) -> str | None:
+    if repo.installation_id is None and not repo.private:
+        return None  # public: cloned anonymously
+    if deps.tokens is None:
+        raise IndexingError("Private repositories need the GitHub App, which is not enabled on this server.")
+    try:
+        return deps.tokens.for_repository(db, repo)
+    except (InstallationUnavailable, AppNotConfigured, GitHubAppError) as exc:
+        raise IndexingError(str(exc)) from exc
 
 
 def embedding_input(chunk: Chunk) -> str:
@@ -127,7 +142,7 @@ def run_index_job(job_id: uuid.UUID, deps: IndexingDeps) -> None:
             repo.status = RepositoryStatus.INDEXING
             db.commit()
 
-            with deps.fetcher(parse_github_url(repo.source_url)) as checkout:
+            with deps.fetcher(parse_github_url(repo.source_url), _read_token(db, repo, deps)) as checkout:
                 job.status = JobStatus.PARSING
                 db.commit()
                 collected = collect_source_files(
@@ -300,6 +315,17 @@ def _build_snapshot(
         _activate(repo, snapshot, commit_sha, len(files), len(chunks), utcnow())
         db.commit()
         logger.info("Serving %s at %s with keyword search while it embeds", repo.full_name, commit_sha[:12])
+
+    if repo.private and not deps.settings.embeddings_are_local:
+        # Private code is never sent to a hosted embedding model (app/core/privacy.py): the
+        # snapshot is served with keyword search only.
+        if not served_early:
+            _activate(repo, snapshot, commit_sha, len(files), len(chunks), utcnow())
+        repo.status = RepositoryStatus.READY
+        job.status, job.finished_at = JobStatus.SUCCEEDED, utcnow()
+        db.commit()
+        logger.info("Indexed private %s with keyword search only (hosted embedding model)", repo.full_name)
+        return
 
     deps.store.ensure_collection()
     to_embed = [c for c in chunks if c.id not in copied_from]

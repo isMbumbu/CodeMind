@@ -26,7 +26,11 @@ from app.changes.analysis import ChangeReport
 from app.changes.github import GitHubClient, GitHubError
 from app.changes.service import ChangeAnalysis, analyze_remote_change
 from app.core.config import Settings, get_settings
+from app.core.providers import get_installation_tokens
 from app.db.session import get_db
+from app.github_app.api import GitHubAppError
+from app.github_app.crypto import SecretBoxError
+from app.github_app.service import AppNotConfigured, InstallationTokens, InstallationUnavailable
 
 router = APIRouter(tags=["change analysis"])
 
@@ -49,6 +53,7 @@ def analyze_changes(
     viewer: Viewer = Depends(require_user),
     github: GitHubClient = Depends(get_github),
     settings: Settings = Depends(get_settings),
+    tokens: InstallationTokens | None = Depends(get_installation_tokens),
 ) -> ChangeReportOut:
     """Analyse a pull request of the repository, or a comparison of two commits, branches or tags,
     against the repository's indexed snapshot. Signed-in users only (when sign-in is on): each
@@ -56,6 +61,14 @@ def analyze_changes(
     repo = readable_repository(db, viewer, repository_id)
     if repo.active_snapshot_id is None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"The repository is not ready (status: {repo.status}).")
+    if repo.private or repo.installation_id is not None:
+        # Read through the GitHub App; the change analysis itself never uses a model.
+        if tokens is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "The GitHub App is not enabled on this server.")
+        try:
+            github = github.with_token(tokens.for_repository(db, repo) or "")
+        except (InstallationUnavailable, AppNotConfigured, SecretBoxError, GitHubAppError) as exc:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     try:
         analysis = analyze_remote_change(
             db,

@@ -14,7 +14,18 @@ import uuid
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -118,6 +129,12 @@ class Repository(Base):
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Private repositories are read through a GitHub App installation, always have an owner, and
+    # their code is never sent to a hosted model (app/core/privacy.py).
+    private: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    installation_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("github_installations.id", ondelete="SET NULL"), index=True
+    )
 
     jobs: Mapped[list["IndexJob"]] = relationship(
         back_populates="repository", cascade="all, delete-orphan", passive_deletes=True
@@ -241,3 +258,45 @@ class Chunk(Base):
     kind: Mapped[str] = mapped_column(String(32), default="window")
     token_count: Mapped[int] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)
+
+
+class GitHubApp(Base):
+    """The GitHub App this deployment registered (created from a manifest). Its secrets are
+    encrypted with DATA_ENCRYPTION_KEY; installation tokens are never stored, only minted."""
+
+    __tablename__ = "github_apps"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)  # GitHub's app id
+    slug: Mapped[str] = mapped_column(String(100))
+    owner_login: Mapped[str] = mapped_column(String(100))
+    html_url: Mapped[str] = mapped_column(Text)
+    client_id: Mapped[str] = mapped_column(String(100))
+    client_secret_enc: Mapped[str] = mapped_column(Text)
+    private_key_enc: Mapped[str] = mapped_column(Text)
+    webhook_secret_enc: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class GitHubInstallation(Base):
+    """An installation of the App on a user account or organization."""
+
+    __tablename__ = "github_installations"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)  # GitHub's id
+    account_login: Mapped[str] = mapped_column(String(100))
+    account_type: Mapped[str] = mapped_column(String(32))  # User | Organization
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class InstallationAccess(Base):
+    """A user GitHub confirmed can access an installation (checked with the user's own token at
+    connect time; the token is then discarded)."""
+
+    __tablename__ = "github_installation_users"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    installation_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("github_installations.id", ondelete="CASCADE"), primary_key=True
+    )
+    verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

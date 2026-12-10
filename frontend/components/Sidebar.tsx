@@ -20,6 +20,8 @@ interface Props {
   selected: Repository | null;
   onSelectRepo: (id: string) => void;
   onIndex: (url: string) => Promise<boolean>;
+  /** Open the GitHub App panel (private and organization repositories). */
+  onOpenPrivate: () => void;
   switcherOpen: boolean;
   setSwitcherOpen: (open: boolean) => void;
   view: View;
@@ -44,7 +46,17 @@ const NAV: { view: Exclude<View, "file">; label: string; icon: IconName }[] = [
   { view: "settings", label: "Settings", icon: "settings" },
 ];
 
-function RepoSwitcher({ repos, loaded, selected, onSelectRepo, onIndex, switcherOpen, setSwitcherOpen, me }: Props) {
+function RepoSwitcher({
+  repos,
+  loaded,
+  selected,
+  onSelectRepo,
+  onIndex,
+  onOpenPrivate,
+  switcherOpen,
+  setSwitcherOpen,
+  me,
+}: Props) {
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -112,6 +124,11 @@ function RepoSwitcher({ repos, loaded, selected, onSelectRepo, onIndex, switcher
                       <StateDot state={s} />
                       <span className="repo-option-name">{repo.full_name}</span>
                       {repo.is_demo && <span className="tag">demo</span>}
+                      {repo.private && (
+                        <span className="tag tag-private" title="Private: never sent to a hosted AI model">
+                          <Icon name="lock" size={10} /> private
+                        </span>
+                      )}
                       <span className="repo-option-meta">
                         {s === "indexing" && repo.latest_job ? `${jobProgress(repo.latest_job)}%` : STATE_TEXT[s]}
                       </span>
@@ -133,6 +150,16 @@ function RepoSwitcher({ repos, loaded, selected, onSelectRepo, onIndex, switcher
                   }}
                   autoFocus={repos.length === 0}
                 />
+                <button
+                  type="button"
+                  className="link-btn popover-private"
+                  onClick={() => {
+                    setSwitcherOpen(false);
+                    onOpenPrivate();
+                  }}
+                >
+                  <Icon name="lock" size={12} /> Private or organization repository →
+                </button>
               </>
             ) : (
               <div className="popover-signin">

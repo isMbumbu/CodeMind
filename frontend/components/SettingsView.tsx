@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { Connection } from "../hooks/useReadiness";
 import { API_URL, type Repository } from "../lib/api";
 import { relativeTime } from "../lib/format";
@@ -11,6 +12,8 @@ interface Props {
   repos: Repository[];
   onDelete: (repo: Repository) => void;
   onClearConversations: () => void;
+  /** Private and organization repositories (the GitHub App), shown first. */
+  githubAccess?: ReactNode;
 }
 
 const SERVICES = ["PostgreSQL", "Qdrant", "Redis queue", "Model provider"];
@@ -24,10 +27,11 @@ const SHORTCUTS: [string[], string][] = [
   [["Esc"], "Close menus and drawers"],
 ];
 
-export function SettingsView({ connection, repos, onDelete, onClearConversations }: Props) {
+export function SettingsView({ connection, repos, onDelete, onClearConversations, githubAccess }: Props) {
   const failing = connection.state === "degraded" ? connection.failing : [];
   return (
     <div className="view settings">
+      {githubAccess}
       <section className="panel">
         <h3 className="panel-h">
           <Icon name="database" size={15} /> Services

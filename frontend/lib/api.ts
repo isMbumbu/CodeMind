@@ -43,7 +43,40 @@ export interface Repository {
   is_demo?: boolean;
   /** Whether the viewer may re-index and delete it. */
   can_manage?: boolean;
+  /** Read through the GitHub App; its code is never sent to a hosted model. */
+  private?: boolean;
+  /** False for private code when the chat model is hosted: questions are refused. */
+  answers_available?: boolean;
   latest_job: Job | null;
+}
+
+/** A GitHub account or organization the GitHub App is installed on, linked to the viewer. */
+export interface AppInstallation {
+  id: number;
+  account_login: string;
+  account_type: "User" | "Organization" | string;
+  manage_url: string;
+}
+
+export interface GitHubAppStatus {
+  enabled: boolean;
+  configured: boolean;
+  can_register: boolean;
+  app_slug: string | null;
+  install_url: string | null;
+  installations: AppInstallation[];
+  /** Questions about private code are answered (only by a local model). */
+  private_chat: boolean;
+  /** Private code is embedded for semantic search (only by a local model). */
+  private_semantic: boolean;
+}
+
+export interface RepositoryChoice {
+  installation_id: number;
+  account_login: string;
+  full_name: string;
+  private: boolean;
+  added: boolean;
 }
 
 /** One indexed commit of a repository. */
@@ -345,6 +378,9 @@ export interface ChangeReport {
 }
 
 export const LOGIN_URL = `${API_URL}/api/auth/github/login`;
+/** Browser round trips to GitHub (full-page navigations, not fetches). */
+export const GITHUB_APP_REGISTER_URL = `${API_URL}/api/github-app/register`;
+export const GITHUB_APP_CONNECT_URL = `${API_URL}/api/github-app/connect`;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
@@ -379,6 +415,16 @@ export const api = {
     request<{ repository: Repository; job: Job }>("/api/repositories", {
       method: "POST",
       body: JSON.stringify({ url }),
+    }),
+  githubAppStatus: () => request<GitHubAppStatus>("/api/github-app/status"),
+  githubAppRepositories: () =>
+    request<{ repositories: RepositoryChoice[]; problems: string[] }>(
+      "/api/github-app/repositories",
+    ),
+  addPrivateRepository: (installationId: number, fullName: string) =>
+    request<{ repository: Repository; job: Job }>("/api/github-app/repositories", {
+      method: "POST",
+      body: JSON.stringify({ installation_id: installationId, full_name: fullName }),
     }),
   reindex: (id: string) =>
     request<{ repository: Repository; job: Job }>(
