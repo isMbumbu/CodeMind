@@ -1,0 +1,200 @@
+{
+ "repository": "ismbumbu/codemind",
+ "commit": "02fb28839e6d47a136ea9ada42a4c0edece609de",
+ "labelled_by": "Claude (AI assistant), from the source; not yet reviewed by a second person",
+ "labelling_rules": [
+  "Labels were written by reading the source at the pinned commit, before any method was run on the questions.",
+  "A retrieval label is the smallest line range that contains the answer; a question may list several places where the answer is found.",
+  "An excerpt counts as relevant if it overlaps a labelled range in the same file.",
+  "kind=named: the question names a definition in code form; kind=concept: it describes behaviour in words.",
+  "A graph label lists the definitions that call or reference the target directly, outside tests. A call inside an anonymous function or an object-literal method belongs to the nearest named definition around it; module-level code belongs to the file (file:path).",
+  "Held-out set: written on 2026-12-10 before the fusion change it is used to measure, and before any method was run on it."
+ ],
+ "retrieval": [
+  {
+   "id": "h-c01",
+   "kind": "concept",
+   "question": "Which settings combinations are rejected when the configuration loads?",
+   "relevant": [
+    {
+     "path": "backend/app/core/config.py",
+     "start": 72,
+     "end": 80
+    }
+   ]
+  },
+  {
+   "id": "h-c02",
+   "kind": "concept",
+   "question": "How does the readiness check confirm the model provider is reachable?",
+   "relevant": [
+    {
+     "path": "backend/app/core/providers.py",
+     "start": 51,
+     "end": 60
+    }
+   ]
+  },
+  {
+   "id": "h-c03",
+   "kind": "concept",
+   "question": "How does the API serve the content of one indexed file?",
+   "relevant": [
+    {
+     "path": "backend/app/api/routes/files.py",
+     "start": 41,
+     "end": 65
+    }
+   ]
+  },
+  {
+   "id": "h-c04",
+   "kind": "concept",
+   "question": "How is a request ID attached to each response and to errors?",
+   "relevant": [
+    {
+     "path": "backend/app/main.py",
+     "start": 29,
+     "end": 45
+    }
+   ]
+  },
+  {
+   "id": "h-c05",
+   "kind": "concept",
+   "question": "Which origins and headers does CORS allow?",
+   "relevant": [
+    {
+     "path": "backend/app/main.py",
+     "start": 21,
+     "end": 27
+    }
+   ]
+  },
+  {
+   "id": "h-c06",
+   "kind": "concept",
+   "question": "Which directories and files are never indexed?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/languages.py",
+     "start": 90,
+     "end": 156
+    }
+   ]
+  },
+  {
+   "id": "h-c07",
+   "kind": "named",
+   "question": "How does `detect_language` decide whether a path is indexed?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/languages.py",
+     "start": 145,
+     "end": 156
+    }
+   ]
+  },
+  {
+   "id": "h-c08",
+   "kind": "concept",
+   "question": "How often does the frontend refresh the repository list while indexing runs?",
+   "relevant": [
+    {
+     "path": "frontend/hooks/useRepositories.ts",
+     "start": 6,
+     "end": 6
+    },
+    {
+     "path": "frontend/hooks/useRepositories.ts",
+     "start": 32,
+     "end": 37
+    }
+   ]
+  },
+  {
+   "id": "h-c09",
+   "kind": "concept",
+   "question": "How often does the UI re-check that the backend services are healthy?",
+   "relevant": [
+    {
+     "path": "frontend/hooks/useReadiness.ts",
+     "start": 18,
+     "end": 47
+    }
+   ]
+  },
+  {
+   "id": "h-c10",
+   "kind": "concept",
+   "question": "How does the file search rank fuzzy matches?",
+   "relevant": [
+    {
+     "path": "frontend/lib/fuzzy.ts",
+     "start": 1,
+     "end": 29
+    }
+   ]
+  },
+  {
+   "id": "h-c11",
+   "kind": "named",
+   "question": "How does `relativeTime` format timestamps?",
+   "relevant": [
+    {
+     "path": "frontend/lib/format.ts",
+     "start": 35,
+     "end": 48
+    }
+   ]
+  },
+  {
+   "id": "h-c12",
+   "kind": "concept",
+   "question": "Which job states count as still running?",
+   "relevant": [
+    {
+     "path": "backend/app/db/models.py",
+     "start": 36,
+     "end": 47
+    }
+   ]
+  },
+  {
+   "id": "h-c13",
+   "kind": "concept",
+   "question": "How are symlinks that point outside the repository handled when files are collected?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/files.py",
+     "start": 44,
+     "end": 60
+    }
+   ]
+  },
+  {
+   "id": "h-c14",
+   "kind": "named",
+   "question": "What does `TiktokenTokenizer.truncate` do?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/tokens.py",
+     "start": 26,
+     "end": 29
+    }
+   ]
+  },
+  {
+   "id": "h-c15",
+   "kind": "concept",
+   "question": "How are suggested starter questions chosen from the repository's files?",
+   "relevant": [
+    {
+     "path": "frontend/lib/tree.ts",
+     "start": 84,
+     "end": 100
+    }
+   ]
+  }
+ ]
+}
