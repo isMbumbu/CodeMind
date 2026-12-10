@@ -7,7 +7,8 @@
   "A retrieval label is the smallest line range that contains the answer; a question may list several places where the answer is found.",
   "An excerpt counts as relevant if it overlaps a labelled range in the same file.",
   "kind=named: the question names a definition in code form; kind=concept: it describes behaviour in words.",
-  "A graph label lists the definitions that call or reference the target directly, outside tests. A call inside an anonymous function or an object-literal method belongs to the nearest named definition around it; module-level code belongs to the file (file:path)."
+  "A graph label lists the definitions that call or reference the target directly, outside tests. A call inside an anonymous function or an object-literal method belongs to the nearest named definition around it; module-level code belongs to the file (file:path).",
+  "An unanswerable question asks about something the repository does not contain at the pinned commit; each was checked by searching the whole tree at that commit (code, tests, docs) for its key terms before any answer was generated. A correct response says the code shown does not contain it, rather than describing it."
  ],
  "retrieval": [
   {
@@ -331,6 +332,48 @@
     "sym:src/itsdangerous/serializer.py#Serializer.__init__",
     "sym:src/itsdangerous/serializer.py#Serializer.load_payload"
    ]
+  }
+ ],
+ "unanswerable": [
+  {
+   "id": "iu1",
+   "question": "Which Redis keys does itsdangerous use to cache signed tokens?",
+   "note": "No Redis anywhere in the tree."
+  },
+  {
+   "id": "iu2",
+   "question": "How are revoked tokens stored so they can be rejected before they expire?",
+   "note": "No revocation or deny list."
+  },
+  {
+   "id": "iu3",
+   "question": "Which encryption algorithm protects the payload so the client cannot read it?",
+   "note": "Payloads are signed, not encrypted: no encryption in the tree."
+  },
+  {
+   "id": "iu4",
+   "question": "How does the async version of the Serializer await the signing step?",
+   "note": "No async code."
+  },
+  {
+   "id": "iu5",
+   "question": "Which RSA public key is used to verify signatures?",
+   "note": "No asymmetric keys; HMAC only."
+  },
+  {
+   "id": "iu6",
+   "question": "What does the command-line interface print when a signature is invalid?",
+   "note": "No CLI."
+  },
+  {
+   "id": "iu7",
+   "question": "How are failed verification attempts logged?",
+   "note": "No logging."
+  },
+  {
+   "id": "iu8",
+   "question": "Which database table stores the salt for each user?",
+   "note": "No database; the docs mention databases only as a place users might store data."
   }
  ]
 }

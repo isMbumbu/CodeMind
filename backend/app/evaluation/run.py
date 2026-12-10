@@ -79,6 +79,12 @@ class GraphQuestion(BaseModel):
     note: str = ""
 
 
+class UnanswerableQuestion(BaseModel):
+    id: str
+    question: str
+    note: str = ""
+
+
 class Dataset(BaseModel):
     repository: str
     commit: str
@@ -86,6 +92,8 @@ class Dataset(BaseModel):
     labelling_rules: list[str]
     retrieval: list[RetrievalQuestion]
     graph: list[GraphQuestion] = []
+    # Questions the repository cannot answer at this commit (answer evaluation only).
+    unanswerable: list[UnanswerableQuestion] = []
 
 
 def spans(chunks: list[RetrievedChunk]) -> list[Span]:

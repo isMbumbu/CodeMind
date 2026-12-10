@@ -4,9 +4,9 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.analysis.service import graph_index
+from app.answering.context import gather_context
 from app.answering.llm import ChatModel, LLMError
-from app.answering.service import Turn, answer_question, retrieval_query
+from app.answering.service import Turn, answer_question
 from app.api.deps import get_viewer, rate_limit, readable_repository
 from app.api.schemas import ChatRequest, ChatResponse, Citation
 from app.auth.service import QuotaExceeded, Viewer, release_question, reserve_question
@@ -16,10 +16,7 @@ from app.core.providers import get_chat_model, get_embedder, get_keyword_cache, 
 from app.db.models import Repository, Snapshot
 from app.db.session import get_db
 from app.embeddings.base import Embedder, EmbeddingError
-from app.ingestion.tokens import get_tokenizer
-from app.retrieval.graph_context import GraphContext, graph_context, merge
 from app.retrieval.keyword import KeywordIndexCache
-from app.retrieval.search import retrieve
 from app.vectorstore.qdrant_store import QdrantVectorStore
 
 logger = logging.getLogger(__name__)
@@ -30,16 +27,6 @@ def permalink(repo: Repository, commit_sha: str, path: str, start: int, end: int
     if not commit_sha:
         return None
     return f"{repo.source_url}/blob/{commit_sha}/{quote(path)}#L{start}-L{end}"
-
-
-def _graph_context(db: Session, snapshot: Snapshot, question: str) -> GraphContext:
-    """Definitions the question names, from the code graph. Analysis is an addition to search:
-    if it fails, the question is answered from search alone."""
-    try:
-        return graph_context(db, graph_index(db, snapshot.id), snapshot.id, question)
-    except Exception:
-        logger.exception("Code graph unavailable for snapshot %s; answering from search only", snapshot.id)
-        return GraphContext()
 
 
 @router.post("/chat", response_model=ChatResponse, dependencies=[Depends(rate_limit("questions"))])
@@ -76,26 +63,18 @@ def chat(
     history = [Turn(t.question, t.answer) for t in request.history]
     # Off-topic messages still count toward the limit: otherwise they would be a free way to use the model.
     try:
-        retrieval = retrieve(
+        context = gather_context(
             db,
             store=store,
             embedder=embedder,
             keyword_cache=keyword_cache,
+            settings=settings,
             snapshot=snapshot,
-            query=retrieval_query(request.question, history),
-            top_k=settings.retrieval_top_k,
-            min_score=settings.min_relevance_score,
-            method=settings.retrieval_method,
+            question=request.question,
+            history=history,
         )
-        graph = _graph_context(db, snapshot, request.question)
-        chunks = merge(
-            graph.chunks,
-            retrieval.chunks,
-            limit=settings.retrieval_top_k,
-            budget=settings.answer_context_tokens,
-            count=get_tokenizer(settings.chat_model).count,
-        )
-        answer = answer_question(request.question, chunks, chat_model, history, graph.facts)
+        retrieval, chunks = context.retrieval, context.chunks
+        answer = answer_question(request.question, chunks, chat_model, history, context.graph.facts)
     except (EmbeddingError, LLMError) as exc:
         release_question(db, usage_id)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
