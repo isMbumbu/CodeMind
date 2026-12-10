@@ -31,6 +31,9 @@ Format the answer in Markdown with these sections, omitting any that would be em
 Short bullet points of facts from the excerpts, each with a citation.
 ## Explanation
 How the pieces fit together, in prose, with citations.
+## Risks
+Only concrete risks visible in the excerpts (a bug, a security or data problem, fragile code),
+each with a citation. Omit this section rather than speculate.
 ## Recommendations
 Only when the question asks for advice or a judgement, or a concrete problem is visible in the code.
 ## Not shown in the excerpts

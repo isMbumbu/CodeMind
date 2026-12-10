@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isStructured, splitSections } from "./answer";
+import { countReferences, isStructured, splitSections } from "./answer";
 
 describe("splitSections", () => {
   it("splits the structured answer into typed sections", () => {
@@ -39,4 +39,17 @@ describe("splitSections", () => {
     expect(sections).toEqual([{ kind: "other", title: null, body: "I couldn't find relevant code." }]);
     expect(isStructured(sections)).toBe(false);
   });
+
+  it("recognises a Risks section and evidence as an explanation", () => {
+    const kinds = splitSections("## Risks\n- a\n## Evidence\nb").map((s) => s.kind);
+    expect(kinds).toEqual(["risks", "explanation"]);
+  });
 });
+
+describe("countReferences", () => {
+  it("counts citations outside code blocks only", () => {
+    expect(countReferences("See [src/a.py:1-4] and [b.ts:9].\n```\nx[c.py:1-2]\n```")).toBe(2);
+    expect(countReferences("No citations [here].")).toBe(0);
+  });
+});
+

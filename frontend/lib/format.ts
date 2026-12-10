@@ -58,3 +58,12 @@ export function relativeTime(iso: string | null, now: Date = new Date()): string
   for (const unit of units) if (seconds >= unit[0]) chosen = unit;
   return rtf.format(-Math.floor(seconds / chosen[0]), chosen[1]);
 }
+
+/** Compact age for dense lists: "now", "5m", "3h", "2d". */
+export function shortAge(iso: string, now: Date = new Date()): string {
+  const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
+  return `${Math.floor(minutes / 1440)}d`;
+}

@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Message } from "../hooks/useConversations";
 import type { FilesState } from "../hooks/useRepoFiles";
 import type { Me, Repository } from "../lib/api";
 import { canIndex } from "../hooks/useSession";
-import { displayState, jobProgress } from "../lib/format";
+import { displayState, jobProgress, shortAge } from "../lib/format";
 import { ConnectRepoForm } from "./ConnectRepoForm";
 import { AccountBox, SignInButton } from "./SignIn";
 import { FileExplorer } from "./FileExplorer";
@@ -77,10 +77,13 @@ function RepoSwitcher({ repos, loaded, selected, onSelectRepo, onIndex, switcher
           <Skeleton width="70%" />
         ) : selected && state ? (
           <>
-            <StateDot state={state} />
+            <span className="switcher-avatar" aria-hidden="true">
+              {selected.name.slice(0, 1).toUpperCase()}
+              <StateDot state={state} />
+            </span>
             <span className="switcher-text">
-              <span className="switcher-owner">{selected.full_name.split("/")[0]}/</span>
               <span className="switcher-name">{selected.name}</span>
+              <span className="switcher-owner">{selected.full_name.split("/")[0]}</span>
             </span>
           </>
         ) : (
@@ -143,6 +146,46 @@ function RepoSwitcher({ repos, loaded, selected, onSelectRepo, onIndex, switcher
   );
 }
 
+/** A sidebar section whose open state is remembered across visits. */
+function SideSection({
+  id,
+  label,
+  count,
+  grow = false,
+  className = "",
+  children,
+}: {
+  id: string;
+  label: string;
+  count?: number;
+  grow?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const key = `codemind.sidebar.${id}`;
+  const [open, setOpen] = useState(true);
+  useEffect(() => setOpen(window.localStorage.getItem(key) !== "closed"), [key]);
+  const toggle = () => {
+    setOpen(!open);
+    window.localStorage.setItem(key, open ? "closed" : "open");
+  };
+  const bodyId = `side-${id}`;
+  return (
+    <div className={`side-section ${className} ${grow && open ? "grow" : ""} ${open ? "is-open" : "is-closed"}`}>
+      <button type="button" className="side-label" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
+        <Icon name={open ? "chevronDown" : "chevronRight"} size={12} className="side-chevron" />
+        <span>{label}</span>
+        {count !== undefined && <span className="side-count">{count}</span>}
+      </button>
+      {open && (
+        <div id={bodyId} className="side-body">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Sidebar(props: Props) {
   const { selected, view, onNavigate, files, openPath, onOpenFile, questions, onJumpToMessage, repos } = props;
   const indexing = repos.filter((r) => displayState(r) === "indexing");
@@ -181,22 +224,20 @@ export function Sidebar(props: Props) {
         ))}
       </ul>
 
-      <div className="side-section grow">
-        <div className="side-label">
-          <span>Files</span>
-          {selected && files.status === "loaded" && <span className="side-count">{files.files.length}</span>}
-        </div>
+      <SideSection
+        id="files"
+        label="Files"
+        count={selected && files.status === "loaded" ? files.files.length : undefined}
+        grow
+      >
         {selected ? (
           <FileExplorer files={files} activePath={view === "file" ? openPath : null} onOpen={onOpenFile} />
         ) : (
           <p className="side-empty">Select a repository to browse its files.</p>
         )}
-      </div>
+      </SideSection>
 
-      <div className="side-section recent">
-        <div className="side-label">
-          <span>Recent analysis</span>
-        </div>
+      <SideSection id="recent" label="Recent questions" count={questions.length || undefined} className="recent">
         {questions.length === 0 ? (
           <p className="side-empty">Questions you ask appear here.</p>
         ) : (
@@ -204,14 +245,14 @@ export function Sidebar(props: Props) {
             {questions.map((q) => (
               <li key={q.id}>
                 <button type="button" className="recent-item" onClick={() => onJumpToMessage(q.id)} title={q.text}>
-                  <Icon name="history" size={13} />
                   <span>{q.text}</span>
+                  <time dateTime={q.at}>{shortAge(q.at)}</time>
                 </button>
               </li>
             ))}
           </ul>
         )}
-      </div>
+      </SideSection>
       <AccountBox me={props.me} onLogout={props.onLogout} />
     </nav>
   );

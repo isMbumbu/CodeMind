@@ -56,7 +56,9 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
           return (
             <article className="turn turn-user" key={m.id} id={messageAnchor(m.id)} aria-label="Your question">
               <div className="turn-q">{m.text}</div>
-              <span className="turn-time">{time(m.at)}</span>
+              <time className="turn-time" dateTime={m.at}>
+                {time(m.at)}
+              </time>
             </article>
           );
         }
@@ -92,19 +94,20 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
           <article className={`turn turn-out ${active ? "active" : ""}`} key={m.id} id={messageAnchor(m.id)} aria-label="Answer">
             <header className="out-head">
               <span className="out-tag">
-                <Icon name="logo" size={12} /> CodeMind
+                <span className="out-mark" aria-hidden="true">
+                  <Icon name="logo" size={11} />
+                </span>
+                CodeMind
               </span>
               {m.retrieval && <RetrievalBadge method={m.retrieval} note={m.retrievalNote ?? null} />}
               <span className="out-meta">
-                {m.citations.length} source{m.citations.length === 1 ? "" : "s"}
-                {m.ms !== undefined && <> · {(m.ms / 1000).toFixed(2)}s</>}
-                {m.commitSha && (
-                  <>
-                    {" "}
-                    · <span className="mono">{m.commitSha.slice(0, 7)}</span>
-                  </>
-                )}
-                <> · {time(m.at)}</>
+                {[
+                  m.ms !== undefined ? `${(m.ms / 1000).toFixed(1)}s` : null,
+                  m.commitSha ? m.commitSha.slice(0, 7) : null,
+                  time(m.at),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             </header>
             <div className="out-body">
@@ -120,11 +123,11 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
               {m.citations.length > 0 ? (
                 <button
                   type="button"
-                  className={`btn btn-sm ${active ? "btn-active" : ""}`}
+                  className={`sources-btn ${active ? "is-active" : ""}`}
                   onClick={() => onShowSources(m.id)}
                   aria-pressed={active}
                 >
-                  <Icon name="panel" size={13} /> Inspect sources
+                  <Icon name="panel" size={13} /> {m.citations.length} source{m.citations.length === 1 ? "" : "s"}
                 </button>
               ) : (
                 <span className="out-meta">No excerpt matched the question closely enough</span>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Repository } from "./api";
-import { canAsk, searchMode } from "./format";
+import { canAsk, searchMode, shortAge } from "./format";
 
 const repo = (over: Partial<Repository>): Repository => ({
   id: "r",
@@ -34,3 +34,14 @@ describe("searchMode / canAsk", () => {
     expect(searchMode(repo({ status: "pending" }))).toBe("none");
   });
 });
+
+describe("shortAge", () => {
+  it("abbreviates ages for dense lists", () => {
+    const now = new Date("2026-12-10T12:00:00Z");
+    expect(shortAge("2026-12-10T11:59:40Z", now)).toBe("now");
+    expect(shortAge("2026-12-10T11:55:00Z", now)).toBe("5m");
+    expect(shortAge("2026-12-10T09:00:00Z", now)).toBe("3h");
+    expect(shortAge("2026-12-08T12:00:00Z", now)).toBe("2d");
+  });
+});
+

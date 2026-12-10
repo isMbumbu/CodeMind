@@ -150,6 +150,7 @@ export function WorkspaceView(props: Props) {
                         <button type="button" key={q.text} className="ws-example" onClick={() => props.onSend(q.text)}>
                           <span>{q.text}</span>
                           <Kbd>{q.key}</Kbd>
+                          <Icon name="arrowRight" size={13} className="ws-example-go" />
                         </button>
                       ))}
                     </div>

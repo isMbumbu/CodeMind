@@ -1,12 +1,12 @@
 /**
  * The answer format the backend asks the model for: Markdown with "## Findings",
- * "## Explanation", "## Recommendations" and "## Not shown in the excerpts" sections. Splitting
+ * "## Explanation", "## Risks", "## Recommendations" and "## Not shown in the excerpts" sections. Splitting
  * on those headings lets each section be presented for what it is. Anything else (an answer
  * without sections, or text before the first heading) is kept as a plain section, so no model
  * output is ever dropped.
  */
 
-export type SectionKind = "findings" | "explanation" | "recommendations" | "gaps" | "other";
+export type SectionKind = "findings" | "explanation" | "risks" | "recommendations" | "gaps" | "other";
 
 export interface AnswerSection {
   kind: SectionKind;
@@ -17,7 +17,8 @@ export interface AnswerSection {
 
 const KINDS: [RegExp, SectionKind][] = [
   [/^findings?$/i, "findings"],
-  [/^explanation$/i, "explanation"],
+  [/^(explanation|evidence)$/i, "explanation"],
+  [/^(risks?|concerns?|potential risks?)$/i, "risks"],
   [/^recommendations?$/i, "recommendations"],
   [/^not (shown|covered|found|visible) in the excerpts$/i, "gaps"],
 ];
@@ -43,6 +44,17 @@ export function splitSections(markdown: string): AnswerSection[] {
   }
   if (current.body.trim() || current.title) sections.push({ ...current, body: current.body.trim() });
   return sections;
+}
+
+/** The citations ([path:lines]) written in a piece of the answer, for a per-section count. */
+export function countReferences(markdown: string): number {
+  let inFence = false;
+  let count = 0;
+  for (const line of markdown.split("\n")) {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    else if (!inFence) count += (line.match(/\[[^\]\s:]+:\d+(?:[-\u2013]\d+)?\]/g) ?? []).length;
+  }
+  return count;
 }
 
 /** True when the answer uses the structured format (at least one recognised section). */
