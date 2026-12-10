@@ -12,14 +12,11 @@ from sqlalchemy.orm import Session
 from app.analysis.facts import ANALYZER_VERSION
 from app.analysis.graph import is_test_path
 from app.analysis.queries import (
-    Evidence,
     GraphIndex,
-    ImpactNode,
     TraceNode,
     assess,
     find_nodes,
     impact,
-    node_path,
     trace,
 )
 from app.analysis.service import graph_index
@@ -28,7 +25,6 @@ from app.api.code_schemas import (
     EvidenceOut,
     FindingOut,
     GraphSummaryOut,
-    ImpactNodeOut,
     ImpactOut,
     NodeOut,
     RouteOut,
@@ -37,6 +33,9 @@ from app.api.code_schemas import (
     TraceOut,
 )
 from app.api.deps import get_viewer, readable_repository
+from app.api.graph_out import describe
+from app.api.graph_out import evidence_out as _evidence
+from app.api.graph_out import impact_node_out as _impact_node
 from app.auth.service import Viewer
 from app.db.models import Repository, SourceFile
 from app.db.session import get_db
@@ -51,49 +50,6 @@ def _index(db: Session, viewer: Viewer, repository_id: uuid.UUID) -> tuple[Repos
     if repo.active_snapshot_id is None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"The repository is not ready (status: {repo.status}).")
     return repo, graph_index(db, repo.active_snapshot_id)
-
-
-def describe(index: GraphIndex, key: str) -> NodeOut:
-    graph = index.graph
-    if key in graph.symbols:
-        path, s = graph.symbols[key]
-        return NodeOut(
-            key=key,
-            type="symbol",
-            name=s.qualname,
-            kind=s.kind,
-            path=path,
-            line=s.start_line,
-            end_line=s.end_line,
-            signature=s.signature or None,
-            test=is_test_path(path),
-        )
-    if key in graph.routes:
-        r = graph.routes[key]
-        return NodeOut(key=key, type="route", name=f"{r.method} {r.path}", path=r.file, line=r.line)
-    if key.startswith("file:"):
-        path = key[5:]
-        return NodeOut(key=key, type="file", name=path.rsplit("/", 1)[-1], path=path, test=is_test_path(path))
-    if key.startswith("env:"):
-        return NodeOut(key=key, type="env", name=key[4:])
-    if key.startswith("ext:"):
-        return NodeOut(key=key, type="external", name=key[4:])
-    # A key the graph does not know (e.g. a stale link): describe it from its shape.
-    return NodeOut(key=key, type="symbol", name=key.split("#", 1)[-1], path=node_path(key))
-
-
-def _evidence(e: Evidence) -> EvidenceOut:
-    return EvidenceOut(path=e.path, line=e.line, kind=e.kind, detail=e.detail)
-
-
-def _impact_node(index: GraphIndex, n: ImpactNode) -> ImpactNodeOut:
-    return ImpactNodeOut(
-        node=describe(index, n.key),
-        depth=n.depth,
-        confidence=n.confidence,
-        via=n.via,
-        evidence=_evidence(n.evidence),
-    )
 
 
 def _trace_node(index: GraphIndex, n: TraceNode) -> TraceNodeOut:
