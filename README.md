@@ -181,6 +181,11 @@ celery -A app.worker.celery_app worker --loglevel=INFO
 
 ## Configuration
 
+To change or rotate a secret in `.env` (API keys, `GITHUB_CLIENT_SECRET`, `SESSION_SECRET`), run
+`scripts/rotate-secret.sh NAME`. It reads the new value with hidden input, or generates one for
+`SESSION_SECRET`, writes it without printing it, restarts the API and worker, and checks they are
+ready. Delete the old key at the provider afterwards.
+
 See [`backend/.env.example`](backend/.env.example) for every setting and its default. Main
 settings:
 
