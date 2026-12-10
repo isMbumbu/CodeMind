@@ -4975,3 +4975,59 @@ body.is-resizing iframe {
 .ctx-sources > summary .count {
   margin-left: 2px;
 }
+
+/* ─── Foldable cards ─── */
+.fold-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border-radius: var(--radius);
+  color: inherit;
+  text-align: left;
+}
+.fold-toggle:hover {
+  background: var(--hover);
+}
+.fold-toggle h3 {
+  margin: 0;
+}
+.fold-chevron {
+  flex: none;
+  color: var(--subtle);
+  transform: rotate(-90deg); /* ⌃ open */
+  transition: transform var(--medium) var(--ease);
+}
+.fold-card.is-folded .fold-chevron {
+  transform: rotate(90deg); /* ⌄ folded */
+}
+.fold-card.is-folded > .card-head {
+  border-bottom-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold-chevron {
+    transition: none;
+  }
+}
+
+/* ─── Overview: three columns of cards (stacking when narrow), so little needs scrolling ─── */
+.ov-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.ov-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.ov-col .card {
+  margin: 0;
+}
+.ov-map-hero .cmap-canvas {
+  height: clamp(260px, 38vh, 460px);
+}

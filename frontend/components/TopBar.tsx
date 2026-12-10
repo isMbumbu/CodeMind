@@ -1,6 +1,8 @@
 "use client";
 
 import type { Connection } from "../hooks/useReadiness";
+import { useMe } from "../hooks/useSession";
+import { SignInButton } from "./SignIn";
 import type { Repository } from "../lib/api";
 import { Icon } from "./Icon";
 import { IconButton } from "./ui";
@@ -27,7 +29,11 @@ function Status({ connection }: { connection: Connection }) {
           ? "API offline"
           : `Degraded: ${connection.failing.join(", ")}`;
   return (
-    <span className={`status status-${connection.state}`} role="status" title={text}>
+    <span
+      className={`status status-${connection.state}`}
+      role="status"
+      title={text}
+    >
       <span className="status-dot" aria-hidden="true" />
       <span className="status-text">{text}</span>
     </span>
@@ -35,10 +41,26 @@ function Status({ connection }: { connection: Connection }) {
 }
 
 export function TopBar(props: Props) {
-  const { repo, title, subtitle, connection, panelOpen, onTogglePanel, onOpenSidebar, sidebarCollapsed, onToggleSidebar } = props;
+  const me = useMe();
+  const {
+    repo,
+    title,
+    subtitle,
+    connection,
+    panelOpen,
+    onTogglePanel,
+    onOpenSidebar,
+    sidebarCollapsed,
+    onToggleSidebar,
+  } = props;
   return (
     <header className="topbar">
-      <IconButton icon="menu" label="Open sidebar" className="only-mobile" onClick={onOpenSidebar} />
+      <IconButton
+        icon="menu"
+        label="Open sidebar"
+        className="only-mobile"
+        onClick={onOpenSidebar}
+      />
       <IconButton
         icon="sidebar"
         label={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
@@ -50,7 +72,13 @@ export function TopBar(props: Props) {
       <div className="crumbs">
         {repo && (
           <>
-            <a className="crumb-repo" href={repo.source_url} target="_blank" rel="noreferrer" title="Open on GitHub">
+            <a
+              className="crumb-repo"
+              href={repo.source_url}
+              target="_blank"
+              rel="noreferrer"
+              title="Open on GitHub"
+            >
               {repo.full_name}
             </a>
             <span className="crumb-sep" aria-hidden="true">
@@ -58,7 +86,10 @@ export function TopBar(props: Props) {
             </span>
           </>
         )}
-        <h1 className="crumb-title" title={subtitle ? `${title} ${subtitle}` : title}>
+        <h1
+          className="crumb-title"
+          title={subtitle ? `${title} ${subtitle}` : title}
+        >
           {title}
           {subtitle && <span className="crumb-sub">{subtitle}</span>}
         </h1>
@@ -77,6 +108,7 @@ export function TopBar(props: Props) {
           </a>
         )}
         <Status connection={connection} />
+        {me && !me.user && <SignInButton compact label="Sign in" />}
         <IconButton
           icon="panel"
           label={panelOpen ? "Hide context panel" : "Show context panel"}
