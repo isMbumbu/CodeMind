@@ -469,6 +469,7 @@ const EVIDENCE_VERB: Record<string, string> = {
   external_call: "calls service",
   reads_env: "reads",
   contains: "defined",
+  route: "defined at",
 };
 
 function EvidenceLink({

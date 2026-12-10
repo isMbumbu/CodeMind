@@ -204,6 +204,7 @@ class _Linker:
         self.seen_edges: set[tuple[str, str, str]] = set()
         # Base-class expressions per class, as written: (path, class qualname) -> ["Serializer", ...]
         self.base_exprs: dict[tuple[str, str], list[str]] = defaultdict(list)
+        self._bases: dict[tuple[str, str], list[_Sym]] = {}
         for path, f in facts.items():
             for call in f.calls:
                 if call.kind == "inherit" and call.caller:
@@ -426,6 +427,10 @@ class _Linker:
 
     def base_classes(self, path: str, cls: str) -> list[_Sym]:
         """The class's base classes defined in the repository, in declaration order."""
+        cached = self._bases.get((path, cls))
+        if cached is not None:
+            return cached
+        self._bases[(path, cls)] = []  # set first: a class listed as its own base terminates
         out = []
         for expr in self.base_exprs.get((path, cls), []):
             scope = cls.rpartition(".")[0] or None
@@ -434,6 +439,7 @@ class _Linker:
                 symbol = self.by_file[target.path].get(target.qualname)
                 if symbol is not None and symbol.kind in ("class", "model"):
                     out.append(target)
+        self._bases[(path, cls)] = out
         return out
 
     def find_method(

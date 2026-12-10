@@ -189,6 +189,8 @@ Graph misses and extras:
 
 ## Next steps these results point to
 
+*Status after day 3: the first two are done (see the update at the top); the last two remain.*
+
 - **Keep a strong single-method hit.** Give each method's top result a guaranteed place in the
   fused list, or use weighted fusion. This would have kept c03 and c06, but any change must be
   measured on new questions, not these ones.
