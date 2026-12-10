@@ -5733,3 +5733,176 @@ body.is-resizing iframe {
   margin-top: 8px;
   font-size: 12px;
 }
+
+/* ── Investigation entry point (Overview) ───────────────────────────────────────────────────────── */
+.investigate {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0 4px;
+}
+.investigate-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--subtle);
+  font: 600 11px var(--font-code);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.investigate-field {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition: border-color var(--fast), box-shadow var(--fast);
+}
+.investigate-field:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.investigate-field.has-problem {
+  border-color: var(--danger);
+}
+.investigate-field textarea {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: 14px 16px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+.investigate-field textarea::placeholder {
+  color: var(--subtle);
+}
+.investigate-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+}
+.investigate-context {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.investigate-context code {
+  color: var(--muted);
+  font: 11.5px var(--font-code);
+}
+.investigate-problem {
+  margin: 6px 2px 0;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+.investigate-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.investigate-shortcuts .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  font: 12.5px var(--font-ui);
+}
+.chip.active {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── Investigate: one destination, three views ──────────────────────────────────────────────────── */
+.investigate-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-side);
+  flex: none;
+  overflow-x: auto;
+}
+.investigate-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+  box-shadow: inset 0 -2px 0 transparent;
+  transition: color var(--fast), box-shadow var(--fast);
+}
+.investigate-tabs button:hover {
+  color: var(--text);
+}
+.investigate-tabs button.active {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* ── Sidebar groups ──────────────────────────────────────────────────────────────────────────────── */
+.nav-group + .nav-group {
+  margin-top: 10px;
+}
+.nav-group-label {
+  display: block;
+  padding: 0 10px 4px;
+  color: var(--subtle);
+  font: 600 10.5px var(--font-code);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ── Snapshots and history ───────────────────────────────────────────────────────────────────────── */
+.snapshot-table {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.snapshot-table th {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--subtle);
+  font: 600 11px var(--font-code);
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.snapshot-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.snapshot-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.snapshot-table tr.is-active td {
+  background: var(--accent-soft);
+}
+.commit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+}
+.commit-link:hover {
+  color: var(--accent);
+}

@@ -123,6 +123,12 @@ def test_find_nodes_ranks_exact_names_first(index: GraphIndex) -> None:
     assert find_nodes(index, "  ") == []
 
 
+def test_find_nodes_finds_api_routes_by_method_and_path(index: GraphIndex) -> None:
+    assert find_nodes(index, "POST /api/farmers")[0] == "route:POST /api/farmers"
+    assert find_nodes(index, "/api/farmers")[0] == "route:POST /api/farmers"
+    assert "route:POST /api/farmers" in find_nodes(index, "/api/farm")
+
+
 def test_answer_key_is_valid_json() -> None:
     assert json.loads((FIXTURE.parent / "farmshop_expected.json").read_text())["impact"]
 
