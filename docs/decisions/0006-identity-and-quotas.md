@@ -55,6 +55,8 @@ The product decision, made by the owner:
     addresses are stored only as an HMAC keyed with `SESSION_SECRET`.
   - **Signed in:** a rolling 24-hour window. The user's row is locked (`SELECT … FOR UPDATE`)
     while checking, so concurrent requests at the limit cannot both pass.
+- **The owner is unlimited.** Signed-in users listed in `ADMIN_GITHUB_LOGINS` have no daily
+  cap. Their questions are still recorded, never refused.
 - **Reserve, then refund.** A question is counted before the model is called, and the count is
   removed if answering fails. A provider outage therefore never uses up someone's free
   questions.

@@ -117,6 +117,8 @@ export interface Me {
   user: { login: string; name: string | null; avatar_url: string | null } | null;
   usage: { plan: Plan; used: number; limit: number | null; remaining: number | null; resets_at: string | null };
   can_index: boolean;
+  /** The owner (ADMIN_GITHUB_LOGINS): unlimited questions, manages demo repositories. */
+  is_admin?: boolean;
 }
 
 /** Machine-readable reasons the API refuses a request, so the UI can respond to each. */

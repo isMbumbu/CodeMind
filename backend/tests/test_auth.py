@@ -279,3 +279,21 @@ def test_local_mode_needs_no_sign_in(client: TestClient) -> None:
 def test_sign_in_requires_its_secrets(settings: Settings) -> None:
     with pytest.raises(ValueError, match="SESSION_SECRET"):
         Settings(github_client_id="x", github_client_secret="y", session_secret="short")
+
+
+def test_admins_ask_without_a_daily_limit(
+    browser: TestClient, session_factory: sessionmaker[Session], deps: IndexingDeps
+) -> None:
+    demo = demo_repository(session_factory, deps)
+    sign_in(browser, "code-admin")  # listed as "Admin" (user_daily_questions is 3 here)
+    me = browser.get("/api/auth/me").json()
+    assert me["is_admin"] is True and me["usage"]["limit"] is None and me["usage"]["remaining"] is None
+    assert [ask(browser, demo) for _ in range(5)] == [200] * 5
+    assert browser.get("/api/auth/me").json()["usage"]["used"] == 5  # still recorded
+    with session_factory() as db:
+        assert db.scalar(select(func.count()).select_from(QuestionUsage)) == 5
+
+    ada = new_browser()
+    sign_in(ada, "code-ada")  # everyone else keeps the limit
+    assert ada.get("/api/auth/me").json()["is_admin"] is False
+    assert [ask(ada, demo) for _ in range(4)] == [200, 200, 200, 429]

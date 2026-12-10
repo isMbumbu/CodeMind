@@ -52,6 +52,18 @@ describe("AccountBox", () => {
     expect(onLogout).toHaveBeenCalled();
   });
 
+  it("shows the owner as unlimited", () => {
+    const owner = me({
+      user: { login: "isMbumbu", name: null, avatar_url: null },
+      can_index: true,
+      is_admin: true,
+      usage: { plan: "user", used: 41, limit: null, remaining: null },
+    });
+    render(<AccountBox me={owner} onLogout={() => undefined} />);
+    expect(screen.getByText(/Unlimited questions/)).toBeTruthy();
+    expect(screen.getByText("admin")).toBeTruthy();
+  });
+
   it("is hidden in local mode", () => {
     const { container } = render(
       <AccountBox me={me({ auth_enabled: false, usage: { plan: "local", limit: null, remaining: null } })} onLogout={() => undefined} />,

@@ -61,7 +61,13 @@ export function AccountBox({ me, onLogout }: { me: Me | null; onLogout: () => vo
       <div className="account-who">
         <span className="account-login">{user.login}</span>
         <span className="account-usage">
-          {usage.remaining ?? 0} of {usage.limit} questions left today
+          {usage.limit === null ? (
+            <>
+              Unlimited questions{me.is_admin && <span className="tag account-admin">admin</span>}
+            </>
+          ) : (
+            `${usage.remaining ?? 0} of ${usage.limit} questions left today`
+          )}
         </span>
       </div>
       <button type="button" className="icon-btn" aria-label="Sign out" title="Sign out" onClick={onLogout}>

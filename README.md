@@ -188,6 +188,7 @@ no GitHub token is stored.
   cannot index.
 - **Signed-in users** index their own repositories, which are private to them, and ask up to
   `USER_DAILY_QUESTIONS` (default 30) questions per rolling 24 hours.
+- **The owner** (`ADMIN_GITHUB_LOGINS`) has unlimited questions and manages the demo repositories.
 - **Limits are enforced by the API.** A failed answer is not counted.
 - **Local mode:** without `GITHUB_CLIENT_ID` everything works as before, with no sign-in and no
   limits.

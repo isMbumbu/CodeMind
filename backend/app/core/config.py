@@ -87,7 +87,7 @@ class Settings(BaseSettings):
     anon_questions_per_ip_per_day: int = Field(default=10, ge=0)
     # Questions a signed-in user can ask per rolling 24 hours (protects the shared model quota).
     user_daily_questions: int = Field(default=30, ge=1)
-    # GitHub logins allowed to re-index and delete demo repositories.
+    # The owner(s): unlimited questions, and may re-index and delete demo repositories.
     admin_github_logins: list[str] = []
 
     # Retrieval. The threshold is uncalibrated until the retrieval evaluation runs.

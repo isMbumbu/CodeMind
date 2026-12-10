@@ -98,6 +98,9 @@ class Viewer:
     visitor_id: str | None
     ip_hash: str | None
     local: bool = False
+    # A signed-in user listed in ADMIN_GITHUB_LOGINS (the owner): unlimited questions, and may
+    # manage demo repositories.
+    admin: bool = False
 
     @property
     def plan(self) -> Plan:
@@ -114,7 +117,7 @@ class Viewer:
         if self.user is None:
             return False
         if repo.owner_id is None:  # demos: only admins
-            return self.user.login.lower() in {a.lower() for a in admins}
+            return self.admin or self.user.login.lower() in {a.lower() for a in admins}
         return repo.owner_id == self.user.id
 
 
@@ -151,6 +154,8 @@ def quota_status(db: Session, viewer: Viewer, settings: Settings) -> QuotaStatus
                 QuestionUsage.user_id == viewer.user.id, QuestionUsage.created_at > since
             )
         ).one()
+        if viewer.admin:  # counted for the record, never limited
+            return QuotaStatus("user", int(used), None, None)
         resets = _aware(oldest) + DAY if oldest is not None else None
         return QuotaStatus("user", int(used), settings.user_daily_questions, resets)
     used = 0
@@ -174,7 +179,7 @@ def reserve_question(db: Session, viewer: Viewer, settings: Settings) -> uuid.UU
     """
     if viewer.local:
         return None
-    if viewer.user is not None:
+    if viewer.user is not None and not viewer.admin:
         # Serialize a user's concurrent questions (PostgreSQL row lock) so two requests at the
         # limit cannot both pass the check.
         db.scalars(select(User).where(User.id == viewer.user.id).with_for_update()).first()

@@ -46,6 +46,7 @@ class MeOut(BaseModel):
     user: UserOut | None
     usage: UsageOut
     can_index: bool
+    is_admin: bool = False
 
 
 def _callback_url(settings: Settings) -> str:
@@ -72,6 +73,7 @@ def me(
             resets_at=usage.resets_at,
         ),
         can_index=viewer.plan != "anonymous",
+        is_admin=viewer.admin,
     )
 
 

@@ -41,7 +41,8 @@ def get_viewer(
         visitor_id = new_token()
         set_cookie(response, VISITOR_COOKIE, visitor_id, settings, VISITOR_MAX_AGE)
     ip = request.client.host if request.client else None
-    return Viewer(user=user, visitor_id=visitor_id, ip_hash=hash_ip(ip, settings.session_secret))
+    admin = user is not None and user.login.lower() in {a.lower() for a in settings.admin_github_logins}
+    return Viewer(user=user, visitor_id=visitor_id, ip_hash=hash_ip(ip, settings.session_secret), admin=admin)
 
 
 def require_user(viewer: Viewer = Depends(get_viewer)) -> Viewer:
