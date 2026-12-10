@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Message } from "../hooks/useConversations";
 import type { Citation, Meta, Repository } from "../lib/api";
 import { relativeTime } from "../lib/format";
@@ -237,6 +237,11 @@ export function ContextPanel({
     !!repo?.commit_sha &&
     answer.commitSha !== repo.commit_sha;
 
+  // Sources can be folded away; a newly selected answer shows them again.
+  const [sourcesOpen, setSourcesOpen] = useState(true);
+  const answerId = answer?.id;
+  useEffect(() => setSourcesOpen(true), [answerId]);
+
   return (
     <aside className="context" aria-label="Context">
       <header className="panel-head">
@@ -251,11 +256,16 @@ export function ContextPanel({
       </header>
 
       <div className="context-scroll">
-        <section className="context-section">
-          <h3>
+        <details
+          className="context-section ctx-details ctx-sources"
+          open={sourcesOpen}
+          onToggle={(e) => setSourcesOpen(e.currentTarget.open)}
+        >
+          <summary>
+            <Icon name="chevronRight" size={12} className="ctx-chevron" />
             Sources
             {answer && <span className="count">{answer.citations.length}</span>}
-          </h3>
+          </summary>
           {!answer ? (
             <p className="muted small">
               Sources for the selected answer appear here, with the exact lines
@@ -293,7 +303,7 @@ export function ContextPanel({
               </div>
             </>
           )}
-        </section>
+        </details>
 
         {answer && (
           <details className="context-section ctx-details">

@@ -4964,3 +4964,14 @@ body.is-resizing iframe {
     display: none;
   }
 }
+
+/* ─── Context panel: every section folds with a chevron (⌄ folded, ⌃ open) ─── */
+.ctx-chevron {
+  transform: rotate(90deg);
+}
+.ctx-details[open] .ctx-chevron {
+  transform: rotate(-90deg);
+}
+.ctx-sources > summary .count {
+  margin-left: 2px;
+}
