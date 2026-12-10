@@ -11,7 +11,11 @@ function deferred<T>() {
 
 beforeEach(() => window.localStorage.clear());
 
-const answer = (text: string): ChatResponse => ({ answer: text, citations: [], commit_sha: "abc" });
+const answer = (text: string): ChatResponse => ({
+  answer: text,
+  citations: [],
+  commit_sha: "abc",
+});
 
 describe("useConversations", () => {
   it("delivers a slow answer to the repository it was asked about", async () => {
@@ -31,7 +35,10 @@ describe("useConversations", () => {
       slow.resolve(answer("Login is handled by authenticate()."));
       await pending;
     });
-    expect(result.current.get("repo-a").messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+    expect(result.current.get("repo-a").messages.map((m) => m.role)).toEqual([
+      "user",
+      "assistant",
+    ]);
     expect(result.current.get("repo-b").messages).toEqual([]);
   });
 
@@ -55,14 +62,19 @@ describe("useConversations", () => {
   });
 
   it("records API failures in the thread instead of losing them", async () => {
-    vi.spyOn(api, "ask").mockRejectedValueOnce(new Error("The repository is not ready (status: indexing)."));
+    vi.spyOn(api, "ask").mockRejectedValueOnce(
+      new Error("The repository is not ready (status: indexing)."),
+    );
     const { result } = renderHook(() => useConversations());
     await act(async () => {
       await result.current.ask("repo-a", "anything?");
     });
     const [question, error] = result.current.get("repo-a").messages;
     expect(question.role).toBe("user");
-    expect(error).toMatchObject({ role: "error", text: "The repository is not ready (status: indexing)." });
+    expect(error).toMatchObject({
+      role: "error",
+      text: "The repository is not ready (status: indexing).",
+    });
     expect(result.current.get("repo-a").pending).toBe(false);
   });
 });
@@ -83,7 +95,7 @@ describe("useConversations retry and persistence", () => {
     });
     const messages = result.current.get("repo-a").messages;
     expect(messages.map((m) => m.role)).toEqual(["user", "assistant"]);
-    expect(api.ask).toHaveBeenLastCalledWith("repo-a", "Why?");
+    expect(api.ask).toHaveBeenLastCalledWith("repo-a", "Why?", []);
   });
 
   it("restores conversations after a reload", async () => {
@@ -95,7 +107,9 @@ describe("useConversations retry and persistence", () => {
     });
     first.unmount();
     const second = renderHook(() => useConversations());
-    expect(second.result.current.get("repo-a").messages.map((m) => m.text)).toEqual(["Remember me?", "Persisted."]);
+    expect(
+      second.result.current.get("repo-a").messages.map((m) => m.text),
+    ).toEqual(["Remember me?", "Persisted."]);
   });
 
   it("keeps the API's error code so the thread can offer sign-in", async () => {
@@ -108,7 +122,37 @@ describe("useConversations retry and persistence", () => {
       await result.current.ask("repo-a", "Third question?");
     });
     const last = result.current.get("repo-a").messages.at(-1);
-    expect(last).toMatchObject({ role: "error", code: "login_required", text: "You've used your 2 free questions." });
+    expect(last).toMatchObject({
+      role: "error",
+      code: "login_required",
+      text: "You've used your 2 free questions.",
+    });
+  });
+
+  it("sends recent answered turns as history, leaving out declined ones", async () => {
+    const ask = vi
+      .spyOn(api, "ask")
+      .mockResolvedValueOnce(answer("Login uses sessions."))
+      .mockResolvedValueOnce({
+        ...answer("I only answer questions about this repository."),
+        scope: "off_topic",
+      })
+      .mockResolvedValueOnce(answer("Tested in test_auth.py."));
+    const { result } = renderHook(() => useConversations());
+    await act(async () => {
+      await result.current.ask("repo-a", "How does login work?");
+    });
+    await act(async () => {
+      await result.current.ask("repo-a", "Tell me a joke");
+    });
+    await act(async () => {
+      await result.current.ask("repo-a", "and where is it tested?");
+    });
+    expect(ask.mock.calls[0][2]).toEqual([]);
+    expect(ask.mock.calls[2][2]).toEqual([
+      { question: "How does login work?", answer: "Login uses sessions." },
+    ]);
+    const declined = result.current.get("repo-a").messages[3];
+    expect(declined).toMatchObject({ role: "assistant", offTopic: true });
   });
 });
-

@@ -8,19 +8,35 @@ import { Thread } from "./Thread";
 
 afterEach(cleanup);
 
-const me = (over: Partial<Omit<Me, "usage">> & { usage?: Partial<Me["usage"]> }): Me => ({
+const me = (
+  over: Partial<Omit<Me, "usage">> & { usage?: Partial<Me["usage"]> },
+): Me => ({
   auth_enabled: true,
   user: null,
   can_index: false,
   ...over,
-  usage: { plan: "anonymous", used: 0, limit: 2, remaining: 2, resets_at: null, ...over.usage },
+  usage: {
+    plan: "anonymous",
+    used: 0,
+    limit: 2,
+    remaining: 2,
+    resets_at: null,
+    ...over.usage,
+  },
 });
 
 describe("session helpers", () => {
   it("asks anonymous visitors to sign in only once their free questions are used", () => {
     expect(needsSignIn(me({ usage: { remaining: 1 } }))).toBe(false);
     expect(needsSignIn(me({ usage: { remaining: 0 } }))).toBe(true);
-    expect(needsSignIn(me({ user: { login: "ada", name: null, avatar_url: null }, usage: { plan: "user", remaining: 0 } }))).toBe(false);
+    expect(
+      needsSignIn(
+        me({
+          user: { login: "ada", name: null, avatar_url: null },
+          usage: { plan: "user", remaining: 0 },
+        }),
+      ),
+    ).toBe(false);
     expect(needsSignIn(null)).toBe(false);
   });
 
@@ -33,9 +49,16 @@ describe("session helpers", () => {
 
 describe("AccountBox", () => {
   it("shows the free questions left and a GitHub sign-in link", () => {
-    render(<AccountBox me={me({ usage: { remaining: 1 } })} onLogout={() => undefined} />);
+    render(
+      <AccountBox
+        me={me({ usage: { remaining: 1 } })}
+        onLogout={() => undefined}
+      />,
+    );
     expect(screen.getByText("1 free question")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /sign in/i }).getAttribute("href")).toBe(LOGIN_URL);
+    expect(
+      screen.getByRole("link", { name: /sign in/i }).getAttribute("href"),
+    ).toBe(LOGIN_URL);
   });
 
   it("shows the signed-in user's daily allowance and signs out", async () => {
@@ -64,11 +87,20 @@ describe("AccountBox", () => {
     expect(screen.getByText("admin")).toBeTruthy();
   });
 
-  it("is hidden in local mode", () => {
-    const { container } = render(
-      <AccountBox me={me({ auth_enabled: false, usage: { plan: "local", limit: null, remaining: null } })} onLogout={() => undefined} />,
+  it("still offers sign-in in local mode, saying it is not set up", () => {
+    render(
+      <AccountBox
+        me={me({
+          auth_enabled: false,
+          usage: { plan: "local", limit: null, remaining: null },
+        })}
+        onLogout={() => undefined}
+      />,
     );
-    expect(container.innerHTML).toBe("");
+    expect(screen.getByText(/sign-in not set up/)).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: /Sign in/ }).getAttribute("href"),
+    ).toContain("/api/auth/github/login");
   });
 });
 
@@ -77,7 +109,14 @@ describe("Thread", () => {
     render(
       <Thread
         messages={[
-          { id: "e1", role: "error", text: "You've used your 2 free questions.", question: "q", at: new Date().toISOString(), code: "login_required" },
+          {
+            id: "e1",
+            role: "error",
+            text: "You've used your 2 free questions.",
+            question: "q",
+            at: new Date().toISOString(),
+            code: "login_required",
+          },
         ]}
         pending={false}
         activeMessageId={null}
@@ -87,8 +126,12 @@ describe("Thread", () => {
         onRetry={() => undefined}
       />,
     );
-    expect(screen.getByRole("region", { name: "Sign in to keep asking" })).toBeTruthy();
+    expect(
+      screen.getByRole("region", { name: "Sign in to keep asking" }),
+    ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
-    expect(screen.getByRole("link", { name: /sign in with github/i })).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: /sign in with github/i }),
+    ).toBeTruthy();
   });
 });

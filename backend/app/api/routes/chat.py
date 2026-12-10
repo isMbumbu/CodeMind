@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.answering.llm import ChatModel, LLMError
-from app.answering.service import answer_question
+from app.answering.service import Turn, answer_question, retrieval_query
 from app.api.deps import get_viewer, readable_repository
 from app.api.schemas import ChatRequest, ChatResponse, Citation
 from app.auth.service import QuotaExceeded, Viewer, release_question, reserve_question
@@ -54,6 +54,8 @@ def chat(
             else status.HTTP_429_TOO_MANY_REQUESTS
         )
         raise HTTPException(code, {"code": exc.code, "message": exc.message}) from exc
+    history = [Turn(t.question, t.answer) for t in request.history]
+    # Off-topic messages still count toward the limit: otherwise they would be a free way to use the model.
     try:
         retrieval = retrieve(
             db,
@@ -61,11 +63,11 @@ def chat(
             embedder=embedder,
             keyword_cache=keyword_cache,
             snapshot=snapshot,
-            query=request.question,
+            query=retrieval_query(request.question, history),
             top_k=settings.retrieval_top_k,
             min_score=settings.min_relevance_score,
         )
-        answer = answer_question(request.question, retrieval.chunks, chat_model)
+        answer = answer_question(request.question, retrieval.chunks, chat_model, history)
     except (EmbeddingError, LLMError) as exc:
         release_question(db, usage_id)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
@@ -77,6 +79,7 @@ def chat(
         commit_sha=snapshot.commit_sha,
         retrieval=retrieval.mode,
         retrieval_note=retrieval.note,
+        scope=answer.scope,
         citations=[
             Citation(
                 path=c.path,

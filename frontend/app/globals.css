@@ -4858,3 +4858,176 @@ button.cite-chip:hover .cite-file,
 .md-code pre {
   overflow-x: auto;
 }
+
+/* ─── Overview: the codebase map comes first ─── */
+.ov-map-hero {
+  margin-bottom: var(--space-4);
+}
+.ov-map-hero .cmap-canvas {
+  height: clamp(320px, 46vh, 520px);
+  margin: var(--space-3);
+}
+.cmap-group {
+  position: absolute;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.cmap-group-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  height: 20px;
+  padding: 0 6px;
+  overflow: hidden;
+  color: var(--text-2);
+  font: 600 11px var(--font-code);
+  text-align: left;
+  white-space: nowrap;
+}
+.cmap-group-label span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cmap-group-label:hover {
+  color: var(--accent);
+}
+.cmap-group-meta {
+  flex: none;
+  color: var(--subtle);
+  font-weight: 400;
+}
+.cmap-tile {
+  z-index: 1;
+  border-color: var(--bg);
+}
+.cmap-tile:hover {
+  z-index: 2;
+}
+
+/* ─── Resizable panes: drag the divider lines ─── */
+.app {
+  position: relative;
+}
+.pane-resizer {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  bottom: 24px; /* above the status bar */
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.pane-resizer-left {
+  left: calc(var(--side-w) - 5px);
+}
+.pane-resizer-right {
+  right: calc(var(--panel-w) - 4px);
+}
+.pane-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: transparent;
+  transition: background var(--fast) var(--ease);
+}
+.pane-resizer:hover::after,
+.pane-resizer.is-dragging::after,
+.pane-resizer:focus-visible::after {
+  left: 3px;
+  width: 3px;
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.pane-resizer:focus-visible {
+  outline: none;
+}
+body.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+body.is-resizing iframe {
+  pointer-events: none;
+}
+/* The sidebar becomes a drawer and the panel floats on smaller screens: nothing to resize. */
+@media (max-width: 860px) {
+  .pane-resizer-left {
+    display: none;
+  }
+}
+@media (max-width: 1279px) {
+  .pane-resizer-right {
+    display: none;
+  }
+}
+
+/* ─── Context panel: every section folds with a chevron (⌄ folded, ⌃ open) ─── */
+.ctx-chevron {
+  transform: rotate(90deg);
+}
+.ctx-details[open] .ctx-chevron {
+  transform: rotate(-90deg);
+}
+.ctx-sources > summary .count {
+  margin-left: 2px;
+}
+
+/* ─── Foldable cards ─── */
+.fold-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border-radius: var(--radius);
+  color: inherit;
+  text-align: left;
+}
+.fold-toggle:hover {
+  background: var(--hover);
+}
+.fold-toggle h3 {
+  margin: 0;
+}
+.fold-chevron {
+  flex: none;
+  color: var(--subtle);
+  transform: rotate(-90deg); /* ⌃ open */
+  transition: transform var(--medium) var(--ease);
+}
+.fold-card.is-folded .fold-chevron {
+  transform: rotate(90deg); /* ⌄ folded */
+}
+.fold-card.is-folded > .card-head {
+  border-bottom-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold-chevron {
+    transition: none;
+  }
+}
+
+/* ─── Overview: three columns of cards (stacking when narrow), so little needs scrolling ─── */
+.ov-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.ov-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.ov-col .card {
+  margin: 0;
+}
+.ov-map-hero .cmap-canvas {
+  height: clamp(260px, 38vh, 460px);
+}
