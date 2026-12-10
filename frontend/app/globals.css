@@ -4906,3 +4906,61 @@ button.cite-chip:hover .cite-file,
 .cmap-tile:hover {
   z-index: 2;
 }
+
+/* ─── Resizable panes: drag the divider lines ─── */
+.app {
+  position: relative;
+}
+.pane-resizer {
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  bottom: 24px; /* above the status bar */
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.pane-resizer-left {
+  left: calc(var(--side-w) - 5px);
+}
+.pane-resizer-right {
+  right: calc(var(--panel-w) - 4px);
+}
+.pane-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: transparent;
+  transition: background var(--fast) var(--ease);
+}
+.pane-resizer:hover::after,
+.pane-resizer.is-dragging::after,
+.pane-resizer:focus-visible::after {
+  left: 3px;
+  width: 3px;
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.pane-resizer:focus-visible {
+  outline: none;
+}
+body.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+body.is-resizing iframe {
+  pointer-events: none;
+}
+/* The sidebar becomes a drawer and the panel floats on smaller screens: nothing to resize. */
+@media (max-width: 860px) {
+  .pane-resizer-left {
+    display: none;
+  }
+}
+@media (max-width: 1279px) {
+  .pane-resizer-right {
+    display: none;
+  }
+}
