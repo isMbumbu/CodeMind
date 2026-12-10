@@ -1,5 +1,6 @@
 {
   "_about": "Hand-written ground truth for tests/fixtures/farmshop. Written from reading the fixture, before the analyzers existed. Edges are [source, target]; nodes are file:<path>, sym:<path>#<qualname>, route:<METHOD> <path>, ext:<package>, env:<NAME>.",
+  "_review": "unused and untested_with_callers first listed only the planted cases (unused_helper, quote). The queries found more; each was checked by reading the fixture and added: nothing refers to getFarmer or cancelFarmer, and the other four are called by code that no test reaches. Definitions: unused = a top-level function, class or model nothing refers to, excluding route handlers, entry-point files and tests; untested_with_callers = a function or method that non-test code calls and no test reaches through confirmed calls.",
   "symbols": {
     "backend/app/api/farmers.py": ["FarmerIn", "register_farmer", "get_farmer"],
     "backend/app/services/registration.py": ["register"],
@@ -72,8 +73,18 @@
   },
   "unmatched_http_requests": [["sym:frontend/src/api/farmers.ts#cancelFarmer", "DELETE /api/farmers/{}"]],
   "cycles": [["file:backend/app/services/discounts.py", "file:backend/app/services/pricing.py"]],
-  "unused": ["sym:backend/app/utils/phone.py#unused_helper"],
-  "untested_with_callers": ["sym:backend/app/services/pricing.py#quote"],
+  "unused": [
+    "sym:backend/app/utils/phone.py#unused_helper",
+    "sym:frontend/src/api/farmers.ts#cancelFarmer",
+    "sym:frontend/src/api/farmers.ts#getFarmer"
+  ],
+  "untested_with_callers": [
+    "sym:backend/app/db/repository.py#get_farmer",
+    "sym:backend/app/services/discounts.py#discount_for",
+    "sym:backend/app/services/pricing.py#base_price",
+    "sym:backend/app/services/pricing.py#quote",
+    "sym:frontend/src/api/farmers.ts#registerFarmer"
+  ],
   "entry_points": ["backend/app/main.py", "frontend/src/main.tsx"],
   "impact": {
     "target": "sym:backend/app/utils/phone.py#normalize_phone",
