@@ -87,8 +87,11 @@ class OpenAIEmbedder:
         if batch:
             yield batch, batch_tokens
 
-    def _request(self, batch: list[str], tokens: int) -> Any:
-        for attempt in range(1, RATE_LIMIT_ATTEMPTS + 1):
+    def _request(self, batch: list[str], tokens: int, *, wait_on_rate_limit: bool) -> Any:
+        # Indexing can wait out a quota; a person asking a question should not: callers fall
+        # back to keyword search instead.
+        attempts = RATE_LIMIT_ATTEMPTS if wait_on_rate_limit else 1
+        for attempt in range(1, attempts + 1):
             self.limiter.acquire(tokens)
             try:
                 # The OpenAI client also retries 5xx responses with backoff.
@@ -98,10 +101,10 @@ class OpenAIEmbedder:
                     )
                 return self.client.embeddings.create(model=self.model, input=batch)
             except openai.RateLimitError as exc:
-                if attempt == RATE_LIMIT_ATTEMPTS:
-                    logger.error("Embedding quota still exceeded after %d attempts", attempt)
+                if attempt == attempts:
+                    logger.warning("Embedding quota exceeded (attempt %d of %d)", attempt, attempts)
                     raise EmbeddingError(
-                        "Embedding provider rate limit exceeded repeatedly; try again in a few minutes"
+                        "Embedding provider rate limit exceeded; try again in a few minutes"
                     ) from exc
                 delay = retry_delay(exc)
                 logger.warning("Embedding quota reached; waiting %.0fs as the provider asked", delay)
@@ -117,7 +120,7 @@ class OpenAIEmbedder:
             texts = [prefix + text for text in texts]
         vectors: list[list[float]] = []
         for batch, tokens in self._batches(texts):
-            response = self._request(batch, tokens)
+            response = self._request(batch, tokens, wait_on_rate_limit=purpose == "document")
             # Items carry an `index`; some compatible APIs (Gemini) omit it on some items. The
             # response is in input order either way, so sort only when every index is present.
             data = list(response.data)

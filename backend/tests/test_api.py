@@ -100,7 +100,13 @@ def test_chat_without_evidence_does_not_call_the_model(client: TestClient, chat_
     response = client.post(
         "/api/chat", json={"repository_id": repo_id, "question": "kubernetes helm terraform autoscaling"}
     )
-    assert response.json() == {"answer": NO_EVIDENCE_ANSWER, "citations": [], "commit_sha": FIXTURE_SHA}
+    assert response.json() == {
+        "answer": NO_EVIDENCE_ANSWER,
+        "citations": [],
+        "commit_sha": FIXTURE_SHA,
+        "retrieval": "semantic",
+        "retrieval_note": None,
+    }
     assert chat_model.calls == []
 
 
@@ -188,3 +194,10 @@ def test_chat_keeps_working_while_a_reindex_is_queued(
     )
     assert response.status_code == 200, response.text
     assert response.json()["commit_sha"] == FIXTURE_SHA
+
+
+def test_model_specific_citation_brackets_are_normalized() -> None:
+    from app.answering.service import normalize_citations
+
+    text = "See 【src/a.py:1-49】 and 【docs/b.md:7†L1-L3】 and [c.py:2-3]."
+    assert normalize_citations(text) == "See [src/a.py:1-49] and [docs/b.md:7] and [c.py:2-3]."

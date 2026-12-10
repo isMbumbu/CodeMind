@@ -4,6 +4,7 @@ This is the baseline the tool-calling agent will replace; it is kept so the agen
 evaluated against it.
 """
 
+import re
 from dataclasses import dataclass
 
 from app.answering.llm import ChatMessage, ChatModel
@@ -48,6 +49,20 @@ def format_context(chunks: list[RetrievedChunk]) -> str:
     return "\n\n".join(f"--- {c.path}:{c.start_line}-{c.end_line} ({c.language})\n{c.text}" for c in chunks)
 
 
+# Some models (gpt-oss) cite with their own brackets, e.g. 【src/a.py:1-49】 or 【src/a.py:1-49†L3】.
+_FOREIGN_CITATION = re.compile(r"【\s*([^\s【】:†]+):L?(\d+)(?:\s*[-\u2013]\s*L?(\d+))?[^【】]*】")
+
+
+def normalize_citations(text: str) -> str:
+    """Rewrite model-specific citation brackets into the documented [path:start-end] form."""
+
+    def bracket(match: re.Match[str]) -> str:
+        path, start, end = match.group(1), match.group(2), match.group(3)
+        return f"[{path}:{start}-{end}]" if end else f"[{path}:{start}]"
+
+    return _FOREIGN_CITATION.sub(bracket, text)
+
+
 def answer_question(question: str, chunks: list[RetrievedChunk], chat_model: ChatModel) -> Answer:
     if not chunks:
         return Answer(text=NO_EVIDENCE_ANSWER, sources=[])
@@ -58,4 +73,4 @@ def answer_question(question: str, chunks: list[RetrievedChunk], chat_model: Cha
             "content": f"Question: {question}\n\nRepository excerpts:\n{format_context(chunks)}",
         },
     ]
-    return Answer(text=chat_model.complete(messages), sources=chunks)
+    return Answer(text=normalize_citations(chat_model.complete(messages)), sources=chunks)

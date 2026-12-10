@@ -126,7 +126,9 @@ def test_embedding_failure_fails_the_job(deps: IndexingDeps, session_factory: se
     job, repo = load(session_factory, job_id)
     assert job.status == JobStatus.FAILED
     assert job.error is not None and "RateLimitError" in job.error
-    assert repo.status == RepositoryStatus.FAILED
+    # The files and chunks were saved before embedding, so the repository stays usable with
+    # keyword search (see test_early_serving.py); re-indexing finishes the vectors.
+    assert repo.status == RepositoryStatus.READY and repo.active_snapshot_id is not None
 
 
 def test_chunk_limit_fails_loudly(deps: IndexingDeps, session_factory: sessionmaker[Session]) -> None:

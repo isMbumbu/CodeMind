@@ -103,8 +103,15 @@ class Snapshot(Base):
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When every chunk had its vector stored. A first index is served as soon as its files and
+    # chunks are saved, before embedding: until this is set it answers with keyword search only.
+    embedded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     repository: Mapped[Repository] = relationship(back_populates="snapshots", foreign_keys=[repository_id])
+
+    @property
+    def semantic_ready(self) -> bool:
+        return self.embedded_at is not None
 
 
 class IndexJob(Base):

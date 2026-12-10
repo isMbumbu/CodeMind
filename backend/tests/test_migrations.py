@@ -78,6 +78,9 @@ def test_snapshot_migration_carries_existing_indexes_over(tmp_path: Path) -> Non
         assert conn.execute(text("SELECT id FROM source_files")).scalars().all() == [
             file_id
         ]  # orphan dropped
+        # Carried-over snapshots were embedded before they were activated: semantic search works.
+        [embedded_at] = conn.execute(text("SELECT embedded_at FROM snapshots")).scalars().all()
+        assert embedded_at is not None
     command.downgrade(config, "0001")
     with engine.connect() as conn:
         assert conn.execute(text("SELECT count(*) FROM chunks")).scalar_one() == 1

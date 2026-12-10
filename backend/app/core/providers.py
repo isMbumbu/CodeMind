@@ -11,6 +11,7 @@ from app.answering.llm import OpenAIChatModel
 from app.core.config import get_settings
 from app.embeddings.openai_embedder import OpenAIEmbedder
 from app.ingestion.tokens import get_tokenizer
+from app.retrieval.keyword import KeywordIndexCache
 from app.vectorstore.qdrant_store import QdrantVectorStore
 
 logger = logging.getLogger(__name__)
@@ -101,3 +102,9 @@ def get_chat_model() -> OpenAIChatModel:
 def get_vector_store() -> QdrantVectorStore:
     settings = get_settings()
     return QdrantVectorStore(_qdrant_client(), settings.qdrant_collection, settings.vector_size)
+
+
+@lru_cache
+def get_keyword_cache() -> KeywordIndexCache:
+    """One per process: keyword indexes are built from a snapshot's chunks on first use."""
+    return KeywordIndexCache()

@@ -30,6 +30,8 @@ def _repo_out(db: Session, repo: Repository) -> RepositoryOut:
     out = RepositoryOut.model_validate(repo)
     job = _latest_job(db, repo.id)
     out.latest_job = JobOut.model_validate(job) if job else None
+    snapshot = db.get(Snapshot, repo.active_snapshot_id) if repo.active_snapshot_id else None
+    out.search_mode = "none" if snapshot is None else "semantic" if snapshot.semantic_ready else "keyword"
     return out
 
 

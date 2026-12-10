@@ -173,11 +173,18 @@ unchanged reuse their chunks and stored vectors instead of being embedded again;
 unchanged commit embeds nothing. `SNAPSHOTS_RETAINED` (default 2) ready snapshots are kept per
 repository. See [ADR 0004](docs/decisions/0004-commit-snapshots.md).
 
+A repository can be questioned seconds after it is parsed, before its vectors exist. Until
+embedding finishes, questions are answered with code-aware keyword search (BM25). The API reports
+which method was used (`retrieval`, `retrieval_note`, `search_mode`). A re-index of a fully
+embedded repository keeps serving the old snapshot until the new one is complete. See
+[ADR 0005](docs/decisions/0005-serve-before-embedding.md).
+
 ## Known limitations
 
 - Public GitHub repositories only. No authentication or per-user isolation yet, so do not expose
   this deployment publicly.
-- Retrieval is vector-only, and chunks are line windows rather than functions or classes.
+- Retrieval is vector search, or keyword search while vectors are being built. They are not yet
+  fused (hybrid). Chunks are line windows rather than functions or classes.
 - Citations list every chunk that was retrieved. The answer's inline references are not yet
   verified against them.
 - No retrieval or answer-quality numbers are published yet, because the evaluation harness does not

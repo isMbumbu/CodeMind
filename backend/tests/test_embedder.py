@@ -158,3 +158,17 @@ def test_requests_use_a_fraction_of_the_minute_budget() -> None:
         tokens_per_minute=30_000,
     )
     assert embedder.max_request_tokens == int(30_000 * QUOTA_SAFETY) // REQUESTS_PER_BUDGET
+
+
+def test_questions_do_not_wait_on_rate_limits() -> None:
+    class QuotaAPI(FakeEmbeddingsAPI):
+        def create(self, *, model: str, input: list[str], **kwargs: Any) -> Any:
+            response = httpx.Response(429, request=httpx.Request("POST", "http://x"))
+            raise openai.RateLimitError("Please retry in 44s.", response=response, body=None)
+
+    embedder = make_embedder(QuotaAPI())
+    slept: list[float] = []
+    embedder.limiter._sleep = slept.append
+    with pytest.raises(EmbeddingError):
+        embedder.embed(["where is login"], purpose="query")
+    assert slept == []
