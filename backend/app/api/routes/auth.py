@@ -82,7 +82,10 @@ def github_login(
     settings: Settings = Depends(get_settings), github: GitHubOAuth = Depends(get_github_oauth)
 ) -> RedirectResponse:
     if not settings.auth_enabled:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sign-in is not configured on this server.")
+        # A stale page can still show a sign-in button: send the browser back with an explanation
+        # instead of leaving it on a raw API error.
+        problem = "Sign-in is not set up on this server yet (GITHUB_CLIENT_ID is empty)."
+        return RedirectResponse(f"{settings.frontend_url}/?{urlencode({'auth_error': problem})}", 302)
     # `state` ties the callback to this browser: a callback whose state does not match the
     # cookie set here (login CSRF) is refused.
     state = secrets.token_urlsafe(24)

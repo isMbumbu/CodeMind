@@ -273,7 +273,8 @@ def test_expired_sessions_are_signed_out(browser: TestClient, session_factory: s
 def test_local_mode_needs_no_sign_in(client: TestClient) -> None:
     me = client.get("/api/auth/me").json()
     assert me["auth_enabled"] is False and me["usage"]["plan"] == "local" and me["can_index"] is True
-    assert client.get("/api/auth/github/login", follow_redirects=False).status_code == 404
+    login = client.get("/api/auth/github/login", follow_redirects=False)
+    assert login.status_code == 302 and "auth_error=Sign-in+is+not+set+up" in login.headers["location"]
 
 
 def test_sign_in_requires_its_secrets(settings: Settings) -> None:
