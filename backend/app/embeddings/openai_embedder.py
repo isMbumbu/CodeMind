@@ -1,5 +1,7 @@
 import logging
+import re
 from collections.abc import Iterator
+from typing import Any
 
 import openai
 from openai import OpenAI
@@ -15,9 +17,25 @@ logger = logging.getLogger(__name__)
 MAX_TOKENS_PER_REQUEST = 250_000
 # Per-input limit for the text-embedding-3 family; other models set their own.
 MAX_TOKENS_PER_INPUT = 8_191
-# Token counts come from a tiktoken approximation of the provider's tokenizer: keep a margin
-# under per-minute quotas so the provider's own count does not exceed them.
-QUOTA_SAFETY = 0.8
+# Token counts come from a tiktoken approximation of the provider's tokenizer, and providers
+# count code differently (Gemini counts it noticeably heavier): keep a margin under per-minute
+# quotas so the provider's own count does not exceed them.
+QUOTA_SAFETY = 0.7
+# A request near the whole minute's quota can never be accepted once anything else was sent in
+# that minute; spread each minute's budget over several smaller requests instead.
+REQUESTS_PER_BUDGET = 4
+# When the provider still answers 429, wait as long as it asks (bounded) and try again.
+RATE_LIMIT_ATTEMPTS = 6
+DEFAULT_RETRY_SECONDS = 30.0
+MAX_RETRY_SECONDS = 90.0
+_RETRY_IN = re.compile(r"retry in ([0-9.]+)\s*s", re.IGNORECASE)
+
+
+def retry_delay(exc: Exception) -> float:
+    """Seconds the provider asked us to wait, from its message (Gemini: 'Please retry in 44.4s')."""
+    match = _RETRY_IN.search(str(exc))
+    seconds = float(match.group(1)) if match else DEFAULT_RETRY_SECONDS
+    return min(seconds + 1.0, MAX_RETRY_SECONDS)
 
 
 class OpenAIEmbedder:
@@ -46,7 +64,9 @@ class OpenAIEmbedder:
         # Models with adjustable output size (text-embedding-3, Gemini) are asked for `dimension`.
         self.request_dimensions = request_dimensions
         budget = int(tokens_per_minute * QUOTA_SAFETY) if tokens_per_minute else None
-        self.max_request_tokens = min(MAX_TOKENS_PER_REQUEST, budget) if budget else MAX_TOKENS_PER_REQUEST
+        self.max_request_tokens = (
+            min(MAX_TOKENS_PER_REQUEST, budget // REQUESTS_PER_BUDGET) if budget else MAX_TOKENS_PER_REQUEST
+        )
         self.limiter = MinuteRateLimiter(
             tokens_per_minute=budget,
             requests_per_minute=requests_per_minute,
@@ -67,24 +87,37 @@ class OpenAIEmbedder:
         if batch:
             yield batch, batch_tokens
 
+    def _request(self, batch: list[str], tokens: int) -> Any:
+        for attempt in range(1, RATE_LIMIT_ATTEMPTS + 1):
+            self.limiter.acquire(tokens)
+            try:
+                # The OpenAI client also retries 5xx responses with backoff.
+                if self.request_dimensions:
+                    return self.client.embeddings.create(
+                        model=self.model, input=batch, dimensions=self.dimension
+                    )
+                return self.client.embeddings.create(model=self.model, input=batch)
+            except openai.RateLimitError as exc:
+                if attempt == RATE_LIMIT_ATTEMPTS:
+                    logger.error("Embedding quota still exceeded after %d attempts", attempt)
+                    raise EmbeddingError(
+                        "Embedding provider rate limit exceeded repeatedly; try again in a few minutes"
+                    ) from exc
+                delay = retry_delay(exc)
+                logger.warning("Embedding quota reached; waiting %.0fs as the provider asked", delay)
+                self.limiter.pause(delay)
+            except openai.OpenAIError as exc:
+                logger.exception("Embedding request failed (batch of %d)", len(batch))
+                raise EmbeddingError(f"Embedding provider error: {type(exc).__name__}") from exc
+        raise AssertionError("unreachable")
+
     def embed(self, texts: list[str], *, purpose: EmbedPurpose = "document") -> list[list[float]]:
         prefix = self.prefixes[purpose]
         if prefix:
             texts = [prefix + text for text in texts]
         vectors: list[list[float]] = []
         for batch, tokens in self._batches(texts):
-            self.limiter.acquire(tokens)
-            try:
-                # The OpenAI client retries rate limits and 5xx responses with backoff.
-                if self.request_dimensions:
-                    response = self.client.embeddings.create(
-                        model=self.model, input=batch, dimensions=self.dimension
-                    )
-                else:
-                    response = self.client.embeddings.create(model=self.model, input=batch)
-            except openai.OpenAIError as exc:
-                logger.exception("Embedding request failed (batch of %d)", len(batch))
-                raise EmbeddingError(f"Embedding provider error: {type(exc).__name__}") from exc
+            response = self._request(batch, tokens)
             # Items carry an `index`; some compatible APIs (Gemini) omit it on some items. The
             # response is in input order either way, so sort only when every index is present.
             data = list(response.data)

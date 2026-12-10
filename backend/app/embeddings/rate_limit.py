@@ -29,6 +29,11 @@ class MinuteRateLimiter:
         self._sent: deque[tuple[float, int]] = deque()
         self.waited_seconds = 0.0
 
+    def pause(self, seconds: float) -> None:
+        """Wait because the provider said so (a 429), even if our own count thought there was room."""
+        self.waited_seconds += seconds
+        self._sleep(seconds)
+
     def acquire(self, tokens: int) -> None:
         """Block until a request of `tokens` fits in the window, then record it."""
         if self.tokens_per_minute is not None and tokens > self.tokens_per_minute:

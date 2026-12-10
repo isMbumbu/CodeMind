@@ -124,3 +124,37 @@ def test_missing_item_indexes_keep_response_order() -> None:
 
     texts = ["a", "bbb", "cc"]
     assert make_embedder(NoIndexAPI()).embed(texts) == [[1.0], [3.0], [2.0]]
+
+
+def test_rate_limit_waits_as_asked_then_succeeds() -> None:
+    class QuotaOnceAPI(FakeEmbeddingsAPI):
+        calls = 0
+
+        def create(self, *, model: str, input: list[str], **kwargs: Any) -> Any:
+            QuotaOnceAPI.calls += 1
+            if QuotaOnceAPI.calls == 1:
+                response = httpx.Response(429, request=httpx.Request("POST", "http://x"))
+                raise openai.RateLimitError(
+                    "Quota exceeded. Please retry in 44.4s.", response=response, body=None
+                )
+            return super().create(model=model, input=input, **kwargs)
+
+    embedder = make_embedder(QuotaOnceAPI())
+    slept: list[float] = []
+    embedder.limiter._sleep = slept.append
+    assert len(embedder.embed(["a", "b"])) == 2
+    assert slept == [45.4]
+
+
+def test_requests_use_a_fraction_of_the_minute_budget() -> None:
+    from app.embeddings.openai_embedder import QUOTA_SAFETY, REQUESTS_PER_BUDGET
+
+    client: Any = SimpleNamespace(embeddings=FakeEmbeddingsAPI())
+    embedder = OpenAIEmbedder(
+        client,
+        model="m",
+        dimension=1,
+        tokenizer=get_tokenizer("m"),
+        tokens_per_minute=30_000,
+    )
+    assert embedder.max_request_tokens == int(30_000 * QUOTA_SAFETY) // REQUESTS_PER_BUDGET

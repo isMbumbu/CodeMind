@@ -56,7 +56,7 @@ def _embedding_client() -> OpenAI:
     if not settings.embedding_api_key:
         raise ConfigurationError("EMBEDDING_API_KEY is not configured for EMBEDDING_BASE_URL.")
     return OpenAI(
-        api_key=settings.embedding_api_key, base_url=settings.embedding_base_url, max_retries=6, timeout=120
+        api_key=settings.embedding_api_key, base_url=settings.embedding_base_url, max_retries=2, timeout=120
     )
 
 
