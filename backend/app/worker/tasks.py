@@ -2,7 +2,7 @@ import logging
 import uuid
 
 from app.core.config import get_settings
-from app.core.providers import ConfigurationError, get_embedder, get_vector_store
+from app.core.providers import ConfigurationError, get_embedder, get_installation_tokens, get_vector_store
 from app.db.session import get_session_factory
 from app.ingestion.fetch import GitCloneFetcher
 from app.ingestion.pipeline import IndexingDeps, fail_unstarted_job, run_index_job
@@ -23,6 +23,7 @@ def build_deps() -> IndexingDeps:
         store=get_vector_store(),
         tokenizer=get_tokenizer(settings.embedding_model),
         settings=settings,
+        tokens=get_installation_tokens(),
     )
 
 

@@ -1,6 +1,7 @@
 """Fetching repository sources. The pipeline depends on the `RepositoryFetcher` protocol so tests
 can supply a local directory instead of cloning from GitHub."""
 
+import base64
 import os
 import subprocess
 import tempfile
@@ -25,7 +26,20 @@ class Checkout:
 
 
 class RepositoryFetcher(Protocol):
-    def __call__(self, ref: GitHubRepoRef) -> AbstractContextManager[Checkout]: ...
+    def __call__(self, ref: GitHubRepoRef, token: str | None = None) -> AbstractContextManager[Checkout]: ...
+
+
+def _token_env(token: str | None) -> dict[str, str]:
+    """Credentials for one clone, as git configuration passed through the environment: never on
+    the command line (visible to `ps`), in the clone URL or in the clone's .git/config."""
+    if not token:
+        return {}
+    basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    return {
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+        "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}",
+    }
 
 
 # Hardened git invocation: never prompt for credentials, never follow file:// or
@@ -112,7 +126,13 @@ class GitCloneFetcher:
         if allow_local:
             self._config[self._config.index("protocol.file.allow=never")] = "protocol.file.allow=always"
 
-    def _git(self, *args: str, cwd: Path | None = None, stdin: bytes | None = None) -> bytes:
+    def _git(
+        self,
+        *args: str,
+        cwd: Path | None = None,
+        stdin: bytes | None = None,
+        env: dict[str, str] | None = None,
+    ) -> bytes:
         return subprocess.run(
             ["git", *self._config, *args],
             cwd=cwd,
@@ -120,11 +140,12 @@ class GitCloneFetcher:
             check=True,
             capture_output=True,
             timeout=self.timeout_seconds,
-            env={**os.environ, **_GIT_ENV},
+            env={**os.environ, **_GIT_ENV, **(env or {})},
         ).stdout
 
     @contextmanager
-    def __call__(self, ref: GitHubRepoRef) -> Iterator[Checkout]:
+    def __call__(self, ref: GitHubRepoRef, token: str | None = None) -> Iterator[Checkout]:
+        auth = _token_env(token)
         with tempfile.TemporaryDirectory(prefix="codemind-") as temp:
             target = Path(temp) / "repo"
             try:
@@ -140,6 +161,7 @@ class GitCloneFetcher:
                     "--",
                     ref.clone_url,
                     str(target),
+                    env=auth,
                 )
                 sha = self._git("rev-parse", "HEAD", cwd=target).decode().strip()
                 entries = parse_ls_tree(self._git("ls-tree", "-r", "-z", "HEAD", cwd=target))
@@ -157,6 +179,7 @@ class GitCloneFetcher:
                         stdin=b"\0".join(
                             b":(literal)" + p.encode("utf-8", "surrogateescape") for p in wanted
                         ),
+                        env=auth,
                     )
             except subprocess.TimeoutExpired as exc:
                 raise FetchError("Cloning timed out; the repository may be too large.") from exc

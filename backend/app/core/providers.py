@@ -10,6 +10,9 @@ from qdrant_client import QdrantClient
 from app.answering.llm import OpenAIChatModel
 from app.core.config import get_settings
 from app.embeddings.openai_embedder import OpenAIEmbedder
+from app.github_app.api import GitHubAppApi
+from app.github_app.crypto import SecretBox
+from app.github_app.service import InstallationTokens
 from app.ingestion.tokens import get_tokenizer
 from app.retrieval.keyword import KeywordIndexCache
 from app.vectorstore.qdrant_store import QdrantVectorStore
@@ -108,3 +111,12 @@ def get_vector_store() -> QdrantVectorStore:
 def get_keyword_cache() -> KeywordIndexCache:
     """One per process: keyword indexes are built from a snapshot's chunks on first use."""
     return KeywordIndexCache()
+
+
+@lru_cache
+def get_installation_tokens() -> InstallationTokens | None:
+    """Read-only tokens for private repositories, or None when the GitHub App is not enabled."""
+    settings = get_settings()
+    if not settings.github_app_enabled:
+        return None
+    return InstallationTokens(GitHubAppApi(), SecretBox(settings.data_encryption_key))

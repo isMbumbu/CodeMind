@@ -62,10 +62,12 @@ class LocalFetcher:
         self.error = error
         self.commit_sha = commit_sha
         self.requested: list[GitHubRepoRef] = []
+        self.tokens: list[str | None] = []
 
     @contextmanager
-    def __call__(self, ref: GitHubRepoRef) -> Iterator[Checkout]:
+    def __call__(self, ref: GitHubRepoRef, token: str | None = None) -> Iterator[Checkout]:
         self.requested.append(ref)
+        self.tokens.append(token)
         if self.error:
             raise FetchError(self.error)
         yield Checkout(root=self.root, commit_sha=self.commit_sha)

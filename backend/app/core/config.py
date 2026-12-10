@@ -96,6 +96,9 @@ class Settings(BaseSettings):
     # Change analysis reads pull requests and files from GitHub. Without a token GitHub allows 60 API
     # requests an hour per IP address; a token with no scopes raises that to 5,000. Never commit it.
     github_token: str = ""
+    # Encrypts the GitHub App's stored secrets (random, at least 32 characters). Set it to enable
+    # the GitHub App (private and organization repositories); changing it means registering again.
+    data_encryption_key: str = ""
 
     # Private repositories' code is only sent to model servers on these hosts (see app/core/privacy).
     local_model_hosts: list[str] = list(DEFAULT_LOCAL_HOSTS)
@@ -142,6 +145,11 @@ class Settings(BaseSettings):
     @property
     def auth_enabled(self) -> bool:
         return bool(self.github_client_id)
+
+    @property
+    def github_app_enabled(self) -> bool:
+        """Private repositories need sign-in (they always have an owner) and encrypted storage."""
+        return self.auth_enabled and len(self.data_encryption_key) >= 32
 
     @property
     def chat_is_local(self) -> bool:

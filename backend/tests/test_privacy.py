@@ -60,9 +60,16 @@ def _private_job(session_factory: sessionmaker[Session]) -> uuid.UUID:
     return job_id
 
 
+class FakeTokens:
+    """Stands in for the GitHub App's installation tokens."""
+
+    def for_repository(self, db: Session, repo: Repository) -> str | None:
+        return "installation-token"
+
+
 def _with_embeddings(deps: IndexingDeps, url: str) -> IndexingDeps:
     settings = deps.settings.model_copy(update={"embedding_base_url": url, "openai_base_url": None})
-    return dataclasses.replace(deps, settings=settings)
+    return dataclasses.replace(deps, settings=settings, tokens=FakeTokens())  # type: ignore[arg-type]
 
 
 def test_private_code_is_not_embedded_by_a_hosted_model(

@@ -87,9 +87,16 @@ class GitHubClient:
             headers["Authorization"] = f"Bearer {token}"
         # Retries apply to failed connections only, never to requests GitHub answered.
         transport = transport or httpx.HTTPTransport(retries=CONNECT_RETRIES)
+        self._transport, self._timeout = transport, timeout
+        # httpx drops the Authorization header on redirects to another host.
         self._http = httpx.Client(
             headers=headers, timeout=timeout, transport=transport, follow_redirects=True
         )
+
+    def with_token(self, token: str) -> GitHubClient:
+        """A client for the same transport that authenticates with `token` (e.g. a GitHub App
+        installation token, for a private repository). Closing this client closes it too."""
+        return GitHubClient(token, self._timeout, self._transport)
 
     def close(self) -> None:
         self._http.close()

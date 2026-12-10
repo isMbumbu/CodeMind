@@ -43,6 +43,13 @@ class RepositoryOut(BaseModel):
         " being built, or semantic search",
     )
     is_demo: bool = Field(default=False, description="Readable by everyone; managed by admins only")
+    private: bool = Field(
+        default=False, description="Read through the GitHub App; never sent to a hosted model"
+    )
+    answers_available: bool = Field(
+        default=True,
+        description="Questions can be asked (false for private code when the chat model is hosted)",
+    )
     can_manage: bool = Field(default=True, description="The viewer may re-index and delete it")
     latest_job: JobOut | None = None
 
