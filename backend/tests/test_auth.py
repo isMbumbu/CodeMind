@@ -83,7 +83,7 @@ def sign_in(browser: TestClient, code: str) -> None:
 
 def demo_repository(session_factory: sessionmaker[Session], deps: IndexingDeps) -> str:
     with session_factory() as db:
-        repo = Repository(full_name="acme/service", name="service", source_url=REPO_URL)
+        repo = Repository(full_name="acme/service", name="service", source_url=REPO_URL, demo=True)
         db.add(repo)
         db.flush()
         job = IndexJob(repository_id=repo.id)

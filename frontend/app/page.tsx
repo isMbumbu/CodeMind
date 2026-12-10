@@ -27,7 +27,7 @@ import {
   WorkspaceView,
 } from "../components/WorkspaceView";
 import { TopBar } from "../components/TopBar";
-import { useConversations, type Message } from "../hooks/useConversations";
+import { conversationOwner, useConversations, type Message } from "../hooks/useConversations";
 import { useMeta } from "../hooks/useMeta";
 import { useReadiness } from "../hooks/useReadiness";
 import { useRepoFiles } from "../hooks/useRepoFiles";
@@ -54,8 +54,8 @@ export default function Home() {
   const { repos, loaded, loadError, refresh } = useRepositories();
   const connection = useReadiness();
   const meta = useMeta();
-  const conversations = useConversations();
   const session = useSession();
+  const conversations = useConversations(conversationOwner(session.me));
 
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [view, setView] = useState<View>("workspace");

@@ -107,16 +107,21 @@ class Viewer:
         return "local" if self.local else "user" if self.user else "anonymous"
 
     def can_read(self, repo: Repository) -> bool:
-        return (
-            self.local or repo.owner_id is None or (self.user is not None and repo.owner_id == self.user.id)
-        )
+        """Its owner, anyone for a demo (an admin's explicit choice), admins for repositories without
+        an owner (made in local mode, before sign-in) so they can publish or delete them. Nothing is
+        public just because it has no owner."""
+        if self.local or repo.demo:
+            return True
+        if self.user is None:
+            return False
+        return repo.owner_id == self.user.id or (repo.owner_id is None and self.admin)
 
     def can_manage(self, repo: Repository) -> bool:
         if self.local:
             return True
         if self.user is None:
             return False
-        if repo.owner_id is None:  # demos: only admins
+        if repo.owner_id is None or repo.demo:  # demos and ownerless repositories: admins only
             return self.admin
         return repo.owner_id == self.user.id
 
@@ -196,13 +201,13 @@ def reserve_question(db: Session, viewer: Viewer, settings: Settings) -> uuid.UU
         if status.plan == "user":
             raise QuotaExceeded(
                 "daily_limit",
-                f"You've used today's {status.limit} questions. More become available as each one is"
-                " 24 hours old.",
+                f"You've used today's {_questions(status.limit, free=False)}."
+                " More become available as each one is 24 hours old.",
                 status,
             )
         raise QuotaExceeded(
             "login_required",
-            f"You've used your {status.limit} free questions. Sign in with GitHub to keep asking.",
+            f"You've used your {_questions(status.limit)}. Sign in with GitHub to keep asking.",
             status,
         )
     if viewer.user is None and viewer.ip_hash and settings.anon_questions_per_ip_per_day > 0:
@@ -239,6 +244,11 @@ def release_question(db: Session, usage_id: uuid.UUID | None) -> None:
         db.rollback()
         db.execute(delete(QuestionUsage).where(QuestionUsage.id == usage_id))
         db.commit()
+
+
+def _questions(count: int | None, *, free: bool = True) -> str:
+    kind = "free " if free else ""
+    return f"{count} {kind}question" if count == 1 else f"{count} {kind}questions"
 
 
 def _aware(value: datetime) -> datetime:

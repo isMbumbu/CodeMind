@@ -130,7 +130,7 @@ export function WorkspaceView(props: Props) {
             {locked && (
               <SignInCard
                 title="Sign in to keep asking"
-                message={`You've used your ${usage?.limit ?? ""} free questions. Sign in with GitHub to keep asking and to index your own repositories.`.replace("  ", " ")}
+                message={`You've used your ${usage?.limit === 1 ? "free question" : `${usage?.limit ?? ""} free questions`}. Sign in with GitHub to keep asking and to index your own repositories.`.replace("  ", " ")}
               />
             )}
             {!locked && usage?.plan === "anonymous" && usage.remaining !== null && (

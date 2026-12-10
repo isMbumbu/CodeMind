@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, type ChatResponse } from "../lib/api";
-import { useConversations } from "./useConversations";
+import { api, type ChatResponse, type Me } from "../lib/api";
+import { conversationOwner, STORAGE_KEY, storageKey, useConversations } from "./useConversations";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -35,10 +35,7 @@ describe("useConversations", () => {
       slow.resolve(answer("Login is handled by authenticate()."));
       await pending;
     });
-    expect(result.current.get("repo-a").messages.map((m) => m.role)).toEqual([
-      "user",
-      "assistant",
-    ]);
+    expect(result.current.get("repo-a").messages.map((m) => m.role)).toEqual(["user", "assistant"]);
     expect(result.current.get("repo-b").messages).toEqual([]);
   });
 
@@ -62,9 +59,7 @@ describe("useConversations", () => {
   });
 
   it("records API failures in the thread instead of losing them", async () => {
-    vi.spyOn(api, "ask").mockRejectedValueOnce(
-      new Error("The repository is not ready (status: indexing)."),
-    );
+    vi.spyOn(api, "ask").mockRejectedValueOnce(new Error("The repository is not ready (status: indexing)."));
     const { result } = renderHook(() => useConversations());
     await act(async () => {
       await result.current.ask("repo-a", "anything?");
@@ -107,9 +102,7 @@ describe("useConversations retry and persistence", () => {
     });
     first.unmount();
     const second = renderHook(() => useConversations());
-    expect(
-      second.result.current.get("repo-a").messages.map((m) => m.text),
-    ).toEqual(["Remember me?", "Persisted."]);
+    expect(second.result.current.get("repo-a").messages.map((m) => m.text)).toEqual(["Remember me?", "Persisted."]);
   });
 
   it("keeps the API's error code so the thread can offer sign-in", async () => {
@@ -149,10 +142,72 @@ describe("useConversations retry and persistence", () => {
       await result.current.ask("repo-a", "and where is it tested?");
     });
     expect(ask.mock.calls[0][2]).toEqual([]);
-    expect(ask.mock.calls[2][2]).toEqual([
-      { question: "How does login work?", answer: "Login uses sessions." },
-    ]);
+    expect(ask.mock.calls[2][2]).toEqual([{ question: "How does login work?", answer: "Login uses sessions." }]);
     const declined = result.current.get("repo-a").messages[3];
     expect(declined).toMatchObject({ role: "assistant", offTopic: true });
+  });
+});
+
+describe("conversations are kept per account", () => {
+  it("shows each account only its own conversations in a shared browser", async () => {
+    vi.spyOn(api, "ask").mockResolvedValueOnce(answer("Ada's answer."));
+    const hook = renderHook(({ owner }) => useConversations(owner), {
+      initialProps: { owner: "user:ada" as string | null },
+    });
+    await act(async () => {
+      await hook.result.current.ask("demo", "Ada's private question");
+    });
+    expect(hook.result.current.get("demo").messages).toHaveLength(2);
+
+    hook.rerender({ owner: "user:bob" }); // ada signs out, bob signs in
+    expect(hook.result.current.get("demo").messages).toEqual([]);
+    expect(JSON.stringify(window.localStorage.getItem(storageKey("user:bob")) ?? "")).not.toContain("Ada");
+
+    hook.rerender({ owner: "visitor" }); // signed out
+    expect(hook.result.current.get("demo").messages).toEqual([]);
+
+    hook.rerender({ owner: "user:ada" }); // ada again: hers are back
+    expect(hook.result.current.get("demo").messages.map((m) => m.text)).toEqual([
+      "Ada's private question",
+      "Ada's answer.",
+    ]);
+  });
+
+  it("drops an answer that arrives after the account changed", async () => {
+    const slow = deferred<ChatResponse>();
+    vi.spyOn(api, "ask").mockReturnValueOnce(slow.promise);
+    const hook = renderHook(({ owner }) => useConversations(owner), {
+      initialProps: { owner: "user:ada" as string | null },
+    });
+    let pending!: Promise<boolean>;
+    act(() => {
+      pending = hook.result.current.ask("demo", "Slow question");
+    });
+    hook.rerender({ owner: "user:bob" });
+    await act(async () => {
+      slow.resolve(answer("Ada's late answer."));
+      await pending;
+    });
+    expect(hook.result.current.get("demo").messages).toEqual([]);
+    expect(window.localStorage.getItem(storageKey("user:bob")) ?? "").not.toContain("late answer");
+  });
+
+  it("removes the old store that every account could read, and waits for the session", () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ demo: [{ id: "1", role: "user", text: "old" }] }));
+    const waiting = renderHook(() => useConversations(null));
+    expect(waiting.result.current.get("demo").messages).toEqual([]);
+    renderHook(() => useConversations("user:bob"));
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("names the owner from the session", () => {
+    const me = (over: Partial<Me>): Me =>
+      ({ auth_enabled: true, user: null, can_index: false, usage: {} as Me["usage"], ...over }) as Me;
+    expect(conversationOwner(null)).toBeNull();
+    expect(conversationOwner(me({ auth_enabled: false }))).toBe("local");
+    expect(conversationOwner(me({}))).toBe("visitor");
+    expect(conversationOwner(me({ user: { login: "IamAmbuka", name: null, avatar_url: null } }))).toBe(
+      "user:iamambuka",
+    );
   });
 });
