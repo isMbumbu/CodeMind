@@ -1,6 +1,8 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-export type JobStatus = "queued" | "cloning" | "parsing" | "embedding" | "succeeded" | "failed";
+export type JobStatus =
+  "queued" | "cloning" | "parsing" | "embedding" | "succeeded" | "failed";
 export type RepoStatus = "pending" | "indexing" | "ready" | "failed";
 export type SearchMode = "none" | "keyword" | "semantic";
 export type RetrievalMethod = "semantic" | "keyword";
@@ -77,6 +79,14 @@ export interface ChatResponse {
   retrieval?: RetrievalMethod;
   /** Why keyword search was used when semantic search was expected. */
   retrieval_note?: string | null;
+  /** off_topic: declined because the message was not about this repository. */
+  scope?: "repository" | "off_topic";
+}
+
+/** An earlier exchange, sent back so follow-up questions have context. */
+export interface ChatTurn {
+  question: string;
+  answer: string;
 }
 
 /** An indexed file, without its content. */
@@ -114,8 +124,18 @@ export type Plan = "local" | "anonymous" | "user";
 /** Who is using the app, and how many questions they have left. */
 export interface Me {
   auth_enabled: boolean;
-  user: { login: string; name: string | null; avatar_url: string | null } | null;
-  usage: { plan: Plan; used: number; limit: number | null; remaining: number | null; resets_at: string | null };
+  user: {
+    login: string;
+    name: string | null;
+    avatar_url: string | null;
+  } | null;
+  usage: {
+    plan: Plan;
+    used: number;
+    limit: number | null;
+    remaining: number | null;
+    resets_at: string | null;
+  };
   can_index: boolean;
   /** The owner (ADMIN_GITHUB_LOGINS): unlimited questions, manages demo repositories. */
   is_admin?: boolean;
@@ -143,14 +163,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     credentials: "include",
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
-  const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
+  const body: unknown =
+    response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     const detail = (body as { detail?: unknown } | null)?.detail;
     if (detail && typeof detail === "object" && "message" in detail) {
       const { message, code } = detail as { message: string; code?: ErrorCode };
       throw new ApiError(message, response.status, code);
     }
-    throw new ApiError(typeof detail === "string" ? detail : `Request failed (${response.status})`, response.status);
+    throw new ApiError(
+      typeof detail === "string"
+        ? detail
+        : `Request failed (${response.status})`,
+      response.status,
+    );
   }
   return body as T;
 }
@@ -160,23 +186,35 @@ export const api = {
   logout: () => request<null>("/api/auth/logout", { method: "POST" }),
   listRepositories: () => request<Repository[]>("/api/repositories"),
   indexRepository: (url: string) =>
-    request<{ repository: Repository; job: Job }>("/api/repositories", { method: "POST", body: JSON.stringify({ url }) }),
+    request<{ repository: Repository; job: Job }>("/api/repositories", {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    }),
   reindex: (id: string) =>
-    request<{ repository: Repository; job: Job }>(`/api/repositories/${id}/reindex`, { method: "POST" }),
-  deleteRepository: (id: string) => request<null>(`/api/repositories/${id}`, { method: "DELETE" }),
+    request<{ repository: Repository; job: Job }>(
+      `/api/repositories/${id}/reindex`,
+      { method: "POST" },
+    ),
+  deleteRepository: (id: string) =>
+    request<null>(`/api/repositories/${id}`, { method: "DELETE" }),
   getJob: (id: string) => request<Job>(`/api/jobs/${id}`),
   meta: () => request<Meta>("/api/meta"),
-  listSnapshots: (id: string) => request<Snapshot[]>(`/api/repositories/${id}/snapshots`),
-  listFiles: (id: string) => request<SourceFile[]>(`/api/repositories/${id}/files`),
+  listSnapshots: (id: string) =>
+    request<Snapshot[]>(`/api/repositories/${id}/snapshots`),
+  listFiles: (id: string) =>
+    request<SourceFile[]>(`/api/repositories/${id}/files`),
   getFile: (id: string, path: string) =>
-    request<SourceFileContent>(`/api/repositories/${id}/file?path=${encodeURIComponent(path)}`),
-  ask: (repositoryId: string, question: string) =>
+    request<SourceFileContent>(
+      `/api/repositories/${id}/file?path=${encodeURIComponent(path)}`,
+    ),
+  ask: (repositoryId: string, question: string, history: ChatTurn[] = []) =>
     request<ChatResponse>("/api/chat", {
       method: "POST",
-      body: JSON.stringify({ repository_id: repositoryId, question }),
+      body: JSON.stringify({ repository_id: repositoryId, question, history }),
     }),
   // Readiness answers 503 with a body when degraded, so read it directly.
-  readiness: async (): Promise<Readiness> => (await fetch(`${API_URL}/health/ready`)).json() as Promise<Readiness>,
+  readiness: async (): Promise<Readiness> =>
+    (await fetch(`${API_URL}/health/ready`)).json() as Promise<Readiness>,
 };
 
 export function isActive(job: Job | null | undefined): boolean {

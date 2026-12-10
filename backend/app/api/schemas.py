@@ -70,9 +70,17 @@ class IndexingAccepted(BaseModel):
     job: JobOut
 
 
+class ChatTurn(BaseModel):
+    """An earlier question and answer, sent back so follow-ups have context."""
+
+    question: str = Field(min_length=1, max_length=2000)
+    answer: str = Field(max_length=20_000)
+
+
 class ChatRequest(BaseModel):
     repository_id: uuid.UUID
-    question: str = Field(min_length=3, max_length=2000)
+    question: str = Field(min_length=2, max_length=2000)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=10)
 
 
 class Citation(BaseModel):
@@ -94,6 +102,9 @@ class ChatResponse(BaseModel):
     retrieval: Literal["semantic", "keyword"] = Field(description="How the cited excerpts were found")
     retrieval_note: str | None = Field(
         default=None, description="Why keyword search was used when semantic search was expected"
+    )
+    scope: Literal["repository", "off_topic"] = Field(
+        default="repository", description="off_topic: declined because it was not about this repository"
     )
 
 
