@@ -143,6 +143,15 @@ def _python_module_names(path: str) -> list[str]:
     return [".".join(parts[i:]) for i in range(len(parts))]
 
 
+def _module_root(path: str, name: str) -> str:
+    """The source root `path` is importable from as `name`: backend/app/main.py, app.main -> backend/."""
+    stem = name.replace(".", "/")
+    for suffix in (f"{stem}.py", f"{stem}/__init__.py"):
+        if path == suffix or path.endswith("/" + suffix):
+            return path[: len(path) - len(suffix)]
+    return ""
+
+
 def _common_prefix(a: str, b: str) -> int:
     return len(posixpath.commonpath([a, b])) if a and b else 0
 
@@ -235,7 +244,16 @@ class _Linker:
         candidates = self.py_modules.get(name)
         if not candidates:
             return None
-        return max(sorted(candidates), key=lambda p: _common_prefix(p, importer))
+
+        def rank(path: str) -> tuple[bool, int, int]:
+            # Python finds a module under the source root on sys.path, which contains the code
+            # importing it: prefer that root (the deepest, for nested projects such as test
+            # fixtures), then the path sharing the longest prefix with the importer.
+            root = _module_root(path, name)
+            inside = importer.startswith(root)
+            return inside, len(root) if inside else 0, _common_prefix(path, importer)
+
+        return max(sorted(candidates), key=rank)
 
     def python_relative(self, module: str, level: int, importer: str) -> str | None:
         package = posixpath.dirname(importer).split("/") if posixpath.dirname(importer) else []

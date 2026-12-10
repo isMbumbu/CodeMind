@@ -91,6 +91,11 @@ class Settings(BaseSettings):
     # The owner(s): unlimited questions, and may re-index and delete demo repositories.
     admin_github_logins: list[str] = []
 
+    # Change analysis reads pull requests and files from GitHub. Without a token GitHub allows 60 API
+    # requests an hour per IP address; a token with no scopes raises that to 5,000. Never commit it.
+    github_token: str = ""
+    change_max_files: int = Field(default=300, ge=1, le=1000)
+
     # Retrieval. The threshold is uncalibrated until the retrieval evaluation runs.
     retrieval_top_k: int = Field(default=8, ge=1, le=50)
     # hybrid: vector and keyword results fused (default); semantic: vectors only.

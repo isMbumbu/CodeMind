@@ -171,6 +171,15 @@ def test_anonymous_visitors_cannot_index(browser: TestClient) -> None:
     assert response.status_code == 401 and response.json()["detail"]["code"] == "login_required"
 
 
+def test_anonymous_visitors_cannot_analyse_pull_requests(
+    browser: TestClient, session_factory: sessionmaker[Session], deps: IndexingDeps
+) -> None:
+    # Demo repositories are readable anonymously, but an analysis spends the server's GitHub quota.
+    repo_id = demo_repository(session_factory, deps)
+    response = browser.post(f"/api/repositories/{repo_id}/changes", json={"pull_request": 1})
+    assert response.status_code == 401 and response.json()["detail"]["code"] == "login_required"
+
+
 def test_clearing_cookies_does_not_reset_the_free_questions_forever(
     browser: TestClient, auth_settings: Settings, session_factory: sessionmaker[Session], deps: IndexingDeps
 ) -> None:

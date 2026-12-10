@@ -152,3 +152,27 @@ _cache = _IndexCache(CACHE_SIZE)
 
 def clear_cache() -> None:
     _cache.clear()
+
+
+def snapshot_facts(db: Session, snapshot_id: uuid.UUID) -> tuple[dict[str, FileFacts], dict[str, str]]:
+    """Every analysed file's facts in the snapshot, and its tsconfig/jsconfig files."""
+    graph_index(db, snapshot_id)  # brings stored facts up to the current analyzer first
+    facts: dict[str, FileFacts] = {}
+    rows = db.execute(
+        select(SourceFile.path, SourceFile.facts).where(
+            SourceFile.snapshot_id == snapshot_id,
+            SourceFile.facts.is_not(None),
+            SourceFile.facts_version == ANALYZER_VERSION,
+        )
+    )
+    for path, raw in rows:
+        if raw:
+            facts[path] = FileFacts.from_json(raw)
+    configs = {
+        path: content
+        for path, content in db.execute(
+            select(SourceFile.path, SourceFile.content).where(SourceFile.snapshot_id == snapshot_id)
+        )
+        if is_config(path)
+    }
+    return facts, configs

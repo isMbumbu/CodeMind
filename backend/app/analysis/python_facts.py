@@ -28,6 +28,7 @@ from app.analysis.facts import (
     RouterMount,
     Symbol,
 )
+from app.analysis.graph import is_test_path
 
 HTTP_CLIENTS = {"httpx", "requests", "aiohttp"}
 ROUTER_FACTORIES = {"APIRouter": "router", "FastAPI": "app", "Flask": "app", "Blueprint": "router"}
@@ -99,6 +100,7 @@ def _is_test_client(holder: str) -> bool:
 class _Extractor(ast.NodeVisitor):
     def __init__(self, facts: FileFacts, module_names: set[str], constants: dict[str, str]) -> None:
         self.facts = facts
+        self.in_test = is_test_path(facts.path)
         self.module_names = module_names  # names bound at module level: imports and definitions
         self.constants = constants
         self.http_aliases: dict[str, str] = {}
@@ -329,8 +331,14 @@ class _Extractor(ast.NodeVisitor):
                 self.facts.http_calls.append(
                     HttpCall(self.caller, self.http_aliases[root], method, url, node.lineno)
                 )
-        # Test clients: client.post("/api/x") in tests requests the app's own routes.
-        elif rest and _is_test_client(callee.rsplit(".", 1)[0]) and verb in HTTP_METHODS and node.args:
+        # Test clients: client.post("/api/x") requests the app's own routes. In test files any
+        # holder counts (fixtures are named browser, api, anon...): a path argument gives it away.
+        elif (
+            rest
+            and (self.in_test or _is_test_client(callee.rsplit(".", 1)[0]))
+            and verb in HTTP_METHODS
+            and node.args
+        ):
             url = _template(node.args[0], self.constants)
             if url is not None and url.startswith("/"):
                 self.facts.http_calls.append(

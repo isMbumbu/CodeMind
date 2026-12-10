@@ -5428,3 +5428,206 @@ body.is-resizing iframe {
 .ov-map-hero .cmap-canvas {
   height: clamp(260px, 38vh, 460px);
 }
+
+/* ---------------------------------------------------------------- Change risk */
+.change-form {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+.change-form .impact-search {
+  flex: 1;
+}
+.risk-badge {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.risk-badge.risk-high,
+.risk-level.risk-high {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: rgba(240, 138, 138, 0.4);
+}
+.risk-badge.risk-medium,
+.risk-level.risk-medium {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-color: rgba(233, 180, 80, 0.4);
+}
+.risk-badge.risk-low,
+.risk-level.risk-low {
+  color: var(--info);
+  background: var(--info-soft);
+  border-color: rgba(106, 174, 240, 0.4);
+}
+.risk-badge.risk-none {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.change-summary .impact-target-text h3 {
+  overflow-wrap: anywhere;
+}
+.copy-markdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+.risk-list {
+  padding: var(--space-2) var(--space-3);
+}
+.risk-item {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-2) 0;
+}
+.risk-item + .risk-item {
+  border-top: 1px solid var(--border);
+}
+.risk-level {
+  flex: none;
+  min-width: 58px;
+  text-align: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  font-size: 10.5px;
+  line-height: 18px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.risk-text {
+  min-width: 0;
+  flex: 1;
+}
+.risk-text p {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.risk-text code {
+  font-size: 0.92em;
+}
+.risk-cites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 6px;
+}
+.change-chip,
+.test-chip {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  font-size: 10.5px;
+  line-height: 17px;
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.change-added {
+  color: var(--accent);
+  border-color: var(--accent-line);
+}
+.change-removed {
+  color: var(--danger);
+  border-color: rgba(240, 138, 138, 0.4);
+}
+.change-modified,
+.change-renamed,
+.change-handler_changed {
+  color: var(--info);
+  border-color: rgba(106, 174, 240, 0.4);
+}
+.change-signature {
+  color: var(--warn);
+  border-color: rgba(233, 180, 80, 0.45);
+}
+.test-ok {
+  color: var(--accent);
+  border-color: var(--accent-line);
+}
+.test-warn {
+  color: var(--warn);
+  border-style: dashed;
+  border-color: rgba(233, 180, 80, 0.45);
+}
+.change-symbol,
+.changes .impact-item {
+  flex-wrap: wrap;
+}
+.change-symbol .impact-row:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.change-detail {
+  flex-basis: 100%;
+  margin: 2px 0 8px 12px;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--border-strong);
+}
+.change-detail h5 {
+  margin: 8px 0 2px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.change-detail h5.impact-warn {
+  color: var(--warn);
+}
+.change-signatures {
+  display: grid;
+  gap: 2px;
+}
+.change-signatures code {
+  display: block;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+.change-signatures .del {
+  background: var(--danger-soft);
+}
+.change-signatures .add {
+  background: var(--accent-soft);
+}
+.changes .impact-item > .impact-warn {
+  flex-basis: 100%;
+  margin: 0 0 4px 8px;
+}
+.change-files .list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.change-files .truncate {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.change-lines .add {
+  color: var(--accent);
+}
+.change-lines .del {
+  color: var(--danger);
+}
+@media (max-width: 720px) {
+  .change-form {
+    flex-direction: column;
+  }
+}

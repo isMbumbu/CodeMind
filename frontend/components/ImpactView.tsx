@@ -457,7 +457,7 @@ function ImpactRow({
   );
 }
 
-const EVIDENCE_VERB: Record<string, string> = {
+export const EVIDENCE_VERB: Record<string, string> = {
   calls: "calls",
   references: "uses",
   renders: "renders",
@@ -615,7 +615,7 @@ export function ConfidenceChip({ confidence }: { confidence: Confidence }) {
   );
 }
 
-function Stat({ label, value, hint, tone }: { label: string; value: number; hint?: string; tone?: "warn" }) {
+export function Stat({ label, value, hint, tone }: { label: string; value: number; hint?: string; tone?: "warn" }) {
   return (
     <div className={`impact-stat ${tone === "warn" ? "is-warn" : ""}`}>
       <span className="impact-stat-value num">{value}</span>
