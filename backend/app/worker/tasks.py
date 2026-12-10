@@ -16,7 +16,9 @@ def build_deps() -> IndexingDeps:
     settings = get_settings()
     return IndexingDeps(
         session_factory=get_session_factory(),
-        fetcher=GitCloneFetcher(timeout_seconds=settings.clone_timeout_seconds),
+        fetcher=GitCloneFetcher(
+            timeout_seconds=settings.clone_timeout_seconds, max_file_bytes=settings.max_file_bytes
+        ),
         embedder=get_embedder(),
         store=get_vector_store(),
         tokenizer=get_tokenizer(settings.embedding_model),
