@@ -2,18 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CommandPalette, type PaletteAction } from "../components/CommandPalette";
-import { Composer } from "../components/Composer";
 import { ContextPanel } from "../components/ContextPanel";
 import { FileView } from "../components/FileView";
 import { Icon } from "../components/Icon";
-import { Kbd } from "../components/ui";
 import { ArchitectureView } from "../components/ArchitectureView";
 import { ImpactView } from "../components/ImpactView";
 import { OverviewView } from "../components/OverviewView";
 import { SettingsView } from "../components/SettingsView";
 import { StatusBar } from "../components/StatusBar";
 import { Sidebar, type View } from "../components/Sidebar";
-import { messageAnchor, Thread } from "../components/Thread";
+import { messageAnchor } from "../components/Thread";
+import { useExampleQuestions, WorkspaceView } from "../components/WorkspaceView";
 import { TopBar } from "../components/TopBar";
 import { useConversations, type Message } from "../hooks/useConversations";
 import { useMeta } from "../hooks/useMeta";
@@ -21,8 +20,7 @@ import { useReadiness } from "../hooks/useReadiness";
 import { useRepoFiles } from "../hooks/useRepoFiles";
 import { useRepositories } from "../hooks/useRepositories";
 import { api, type Repository } from "../lib/api";
-import { displayState, jobLabel } from "../lib/format";
-import { suggestQuestions } from "../lib/tree";
+import { canAsk, displayState } from "../lib/format";
 
 const SELECTED_KEY = "codemind.selectedRepo";
 const WIDE_QUERY = "(min-width: 1280px)";
@@ -63,7 +61,7 @@ export default function Home() {
   const files = useRepoFiles(repoId, selected?.indexed_at ?? null);
   const conversation = conversations.get(repoId);
   const draft = repoId ? (drafts[repoId] ?? "") : "";
-  const ready = selected?.status === "ready";
+  const ready = canAsk(selected);
 
   const answers = conversation.messages.filter((m): m is Answer => m.role === "assistant");
   const focusedAnswer =
@@ -76,7 +74,7 @@ export default function Home() {
     if (files.status === "loaded") for (const f of files.files) map.set(f.path, f.language);
     return map;
   }, [files]);
-  const suggestions = useMemo(() => suggestQuestions(files.status === "loaded" ? files.files : []), [files]);
+  const suggestions = useExampleQuestions(files).map((q) => q.text);
 
   const selectRepo = useCallback((id: string) => {
     setChosenId(id);
@@ -179,7 +177,7 @@ export default function Home() {
     });
   }
 
-  // Keys 1–4 run a suggested question from the empty session (when not typing).
+  // Keys 1–6 ask an example question from the empty workspace (when not typing).
   const quickAsk = useRef<((n: number) => boolean) | null>(null);
   quickAsk.current = (n: number) => {
     const question = suggestions[n - 1];
@@ -204,7 +202,7 @@ export default function Home() {
         e.preventDefault();
         setView("workspace");
         requestAnimationFrame(() => composerRef.current?.focus());
-      } else if (!typing && !mod && /^[1-4]$/.test(e.key) && quickAsk.current?.(Number(e.key))) {
+      } else if (!typing && !mod && /^[1-6]$/.test(e.key) && quickAsk.current?.(Number(e.key))) {
         e.preventDefault();
       } else if (e.key === "Escape") {
         setSidebarOpen(false);
@@ -226,7 +224,6 @@ export default function Home() {
   const state = selected ? displayState(selected) : null;
   const lastLatencyMs = [...answers].reverse().find((a) => a.ms !== undefined)?.ms ?? null;
   const fileList = files.status === "loaded" ? files.files : [];
-  const loadedLines = files.status === "loaded" ? files.files.reduce((s, f) => s + f.line_count, 0) : null;
 
   const paletteActions: PaletteAction[] = [
     { id: "ask", label: "Ask a question", icon: "chat", shortcut: "/", run: () => prefill(""), disabled: !ready },
@@ -389,113 +386,25 @@ export default function Home() {
               onOpenModule={() => undefined}
             />
           ) : (
-            <section className="view workspace" aria-label={`Conversation about ${selected.full_name}`}>
-              <div className="workspace-scroll">
-                {conversation.messages.length === 0 && !conversation.pending ? (
-                  <div className="session">
-                    <div className="session-card">
-                      <div className="session-head">
-                        <span className="session-dots" aria-hidden="true">
-                          <i />
-                          <i />
-                          <i />
-                        </span>
-                        <span className="mono">codemind session — {selected.full_name}</span>
-                      </div>
-                      <dl className="session-kv mono">
-                        <div>
-                          <dt>repo</dt>
-                          <dd>
-                            {selected.full_name}
-                            {selected.commit_sha && <span className="accent"> @{selected.commit_sha.slice(0, 7)}</span>}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>index</dt>
-                          <dd>
-                            {selected.file_count.toLocaleString()} files · {selected.chunk_count.toLocaleString()} chunks
-                            {loadedLines !== null && <> · {loadedLines.toLocaleString()} lines</>}
-                          </dd>
-                        </div>
-                        {meta && (
-                          <div>
-                            <dt>models</dt>
-                            <dd>
-                              {meta.embedding_model} → {meta.chat_model}
-                            </dd>
-                          </div>
-                        )}
-                        <div>
-                          <dt>status</dt>
-                          <dd className={ready ? "accent" : state === "failed" ? "err-text" : "warn-text"}>
-                            {ready
-                              ? "ready · answers cite file:line from this commit"
-                              : state === "failed"
-                                ? "indexing failed · open the overview to re-index"
-                                : selected.latest_job
-                                  ? `${jobLabel(selected.latest_job).toLowerCase()}…`
-                                  : "waiting for indexing"}
-                          </dd>
-                        </div>
-                      </dl>
-                      {ready && (
-                        <div className="session-try">
-                          <div className="session-label">try</div>
-                          {suggestions.map((s, i) => (
-                            <button type="button" key={s} className="cmd" onClick={() => send(s)}>
-                              <span className="prompt" aria-hidden="true">
-                                ❯
-                              </span>
-                              <span className="cmd-text">{s}</span>
-                              <span className="cmd-idx" aria-hidden="true">
-                                {i + 1}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                    <p className="session-hint">
-                      <Kbd>⌘K</Kbd> command palette · <Kbd>/</Kbd> focus prompt · <Kbd>⌘.</Kbd> context panel
-                    </p>
-                  </div>
-                ) : (
-                  <Thread
-                    messages={conversation.messages}
-                    pending={conversation.pending}
-                    activeMessageId={panelOpen ? (focusedAnswer?.id ?? null) : null}
-                    activeCitation={activeCitation}
-                    onCite={cite}
-                    onShowSources={(id) => {
-                      setFocus({ messageId: id, citation: null });
-                      setPanelOpen(true);
-                    }}
-                    onRetry={(id) => void conversations.retry(selected.id, id)}
-                  />
-                )}
-              </div>
-              <div className="composer-wrap">
-                <Composer
-                  inputRef={composerRef}
-                  value={draft}
-                  onChange={(value) => setDrafts((d) => ({ ...d, [selected.id]: value }))}
-                  onSubmit={() => send(draft)}
-                  disabled={!ready}
-                  pending={conversation.pending}
-                  placeholder={ready ? `Ask about ${selected.full_name}…` : "Available once indexing finishes"}
-                  context={
-                    ready && selected.commit_sha
-                      ? `${selected.full_name} @ ${selected.commit_sha.slice(0, 7)}`
-                      : undefined
-                  }
-                />
-                {conversation.messages.length > 0 && (
-                  <button type="button" className="link-btn" onClick={() => conversations.clear(selected.id)}>
-                    Clear conversation
-                  </button>
-                )}
-              </div>
-            </section>
+            <WorkspaceView
+              repo={selected}
+              files={files}
+              conversation={conversation}
+              draft={draft}
+              onDraft={(value) => setDrafts((d) => ({ ...d, [selected.id]: value }))}
+              composerRef={composerRef}
+              onSend={send}
+              onClear={() => conversations.clear(selected.id)}
+              onOpenOverview={() => navigate("overview")}
+              activeMessageId={panelOpen ? (focusedAnswer?.id ?? null) : null}
+              activeCitation={activeCitation}
+              onCite={cite}
+              onShowSources={(id) => {
+                setFocus({ messageId: id, citation: null });
+                setPanelOpen(true);
+              }}
+              onRetry={(id) => void conversations.retry(selected.id, id)}
+            />
           ))}
       </main>
 

@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef } from "react";
 import type { Message } from "../hooks/useConversations";
 import { Icon } from "./Icon";
+import { RetrievalBadge } from "./RetrievalBadge";
 import { CopyButton, Skeleton } from "./ui";
 
 // The Markdown renderer and syntax highlighter are most of the page's JavaScript and are only
@@ -53,9 +54,6 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
         if (m.role === "user") {
           return (
             <article className="turn turn-user" key={m.id} id={messageAnchor(m.id)} aria-label="Your question">
-              <span className="prompt" aria-hidden="true">
-                ❯
-              </span>
               <div className="turn-q">{m.text}</div>
               <span className="turn-time">{time(m.at)}</span>
             </article>
@@ -66,7 +64,7 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
             <article className="turn turn-out turn-error" key={m.id} id={messageAnchor(m.id)} role="alert">
               <header className="out-head">
                 <span className="out-tag err">
-                  <Icon name="alert" size={12} /> error
+                  <Icon name="alert" size={12} /> Could not answer
                 </span>
                 <span className="out-meta">{time(m.at)}</span>
               </header>
@@ -84,12 +82,18 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
           <article className={`turn turn-out ${active ? "active" : ""}`} key={m.id} id={messageAnchor(m.id)} aria-label="Answer">
             <header className="out-head">
               <span className="out-tag">
-                <Icon name="logo" size={12} /> answer
+                <Icon name="logo" size={12} /> CodeMind
               </span>
+              {m.retrieval && <RetrievalBadge method={m.retrieval} note={m.retrievalNote ?? null} />}
               <span className="out-meta">
                 {m.citations.length} source{m.citations.length === 1 ? "" : "s"}
                 {m.ms !== undefined && <> · {(m.ms / 1000).toFixed(2)}s</>}
-                {m.commitSha && <> · @{m.commitSha.slice(0, 7)}</>}
+                {m.commitSha && (
+                  <>
+                    {" "}
+                    · <span className="mono">{m.commitSha.slice(0, 7)}</span>
+                  </>
+                )}
                 <> · {time(m.at)}</>
               </span>
             </header>
@@ -113,7 +117,7 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
                   <Icon name="panel" size={13} /> Inspect sources
                 </button>
               ) : (
-                <span className="out-meta">No excerpt passed the relevance threshold</span>
+                <span className="out-meta">No excerpt matched the question closely enough</span>
               )}
               <CopyButton text={m.text} label="Copy answer" />
             </footer>
@@ -124,9 +128,9 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
         <article className="turn turn-out running" aria-busy="true" aria-label="Answer in progress">
           <header className="out-head">
             <span className="out-tag">
-              <span className="spinner small" aria-hidden="true" /> running
+              <span className="spinner small" aria-hidden="true" /> Working
             </span>
-            <span className="out-meta">embedding question → vector search → drafting answer</span>
+            <span className="out-meta">Searching the code, then drafting a cited answer</span>
           </header>
           <div className="out-body answer-skeleton">
             <Skeleton width="88%" />

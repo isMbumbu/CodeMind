@@ -1,4 +1,4 @@
-import type { Job, Repository } from "./api";
+import type { Job, Repository, SearchMode } from "./api";
 import { isActive } from "./api";
 
 export function jobLabel(job: Job): string {
@@ -26,6 +26,18 @@ export function jobProgress(job: Job): number {
 }
 
 export type DisplayState = "ready" | "indexing" | "failed" | "pending";
+
+/** How questions about the repository are answered right now. An API from before search_mode
+ * existed only served fully embedded snapshots, so a served snapshot there means semantic. */
+export function searchMode(repo: Repository): SearchMode {
+  if (repo.search_mode) return repo.search_mode;
+  return repo.active_snapshot_id || repo.status === "ready" ? "semantic" : "none";
+}
+
+/** Questions work as soon as a snapshot is served, before its vectors are complete. */
+export function canAsk(repo: Repository | null): boolean {
+  return !!repo && searchMode(repo) !== "none";
+}
 
 export function displayState(repo: Repository): DisplayState {
   if (isActive(repo.latest_job)) return "indexing";

@@ -2,6 +2,7 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Citation } from "../lib/api";
+import { isStructured, splitSections, type SectionKind } from "../lib/answer";
 import { findSupportingCitation, linkifyCitations, refFromHref } from "../lib/citations";
 import { CodeView } from "./CodeView";
 import { CopyButton } from "./ui";
@@ -84,11 +85,29 @@ export function AnswerBody({ text, citations, onCite, activeCitation = null }: P
     },
   };
 
+  const render = (markdown: string) => (
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      {linkifyCitations(markdown)}
+    </ReactMarkdown>
+  );
+
+  const sections = splitSections(text);
+  if (!isStructured(sections)) return <div className="markdown">{render(text)}</div>;
   return (
-    <div className="markdown">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {linkifyCitations(text)}
-      </ReactMarkdown>
+    <div className="answer-sections">
+      {sections.map((s, i) => (
+        <section key={i} className={`ans-sec ans-${s.kind}`} aria-label={s.title ? SECTION_LABEL[s.kind] ?? s.title : undefined}>
+          {s.title && <h4 className="ans-sec-title">{SECTION_LABEL[s.kind] ?? s.title.replace(/[*_`]/g, "")}</h4>}
+          <div className="markdown">{render(s.body)}</div>
+        </section>
+      ))}
     </div>
   );
 }
+
+const SECTION_LABEL: Partial<Record<SectionKind, string>> = {
+  findings: "Findings",
+  explanation: "Explanation",
+  recommendations: "Recommendations",
+  gaps: "Not verified from the excerpts",
+};

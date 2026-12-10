@@ -12,7 +12,7 @@ import {
   type StackCategory,
 } from "../lib/analysis";
 import type { Job, Repository } from "../lib/api";
-import { displayState, relativeTime } from "../lib/format";
+import { displayState, relativeTime, searchMode } from "../lib/format";
 import { languageBreakdown } from "../lib/tree";
 import { CodebaseMap } from "./CodebaseMap";
 import { ConnectRepoForm } from "./ConnectRepoForm";
@@ -130,9 +130,18 @@ function IndexingCard({ repo, job }: { repo: Repository; job: Job }) {
           <Icon name="alert" size={14} /> {job.error ?? "Indexing failed."}
         </p>
       )}
-      {running && repo.active_snapshot_id && repo.commit_sha && (
+      {searchMode(repo) === "keyword" && (
+        <p className="idx-note idx-note-ok">
+          <Icon name="search" size={13} />
+          {running
+            ? "Already searchable: questions are answered with keyword search now, and switch to semantic search when embedding finishes."
+            : "The files were read, so questions still work with keyword search. Re-index to finish semantic search."}
+        </p>
+      )}
+      {running && searchMode(repo) === "semantic" && repo.commit_sha && (
         <p className="idx-note">
-          Answers keep using commit <code>{repo.commit_sha.slice(0, 7)}</code> until this run finishes.
+          Answers keep using commit <code>{repo.commit_sha.slice(0, 7)}</code> with semantic search until this run
+          finishes.
         </p>
       )}
     </section>
@@ -289,7 +298,7 @@ export function OverviewView({
         <p className="ov-empty-note">
           {state === "failed"
             ? "There is no index yet. Resolve the error above and re-index to see this repository's structure."
-            : "Metrics appear when the first index completes. Nothing is shown until it is measured."}
+            : "Metrics appear as soon as the files have been read, usually within seconds. Nothing is shown until it is measured."}
         </p>
       )}
 

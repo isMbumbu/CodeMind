@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import type { Message } from "../hooks/useConversations";
 import type { Citation, Meta, Repository } from "../lib/api";
 import { relativeTime } from "../lib/format";
+import { RetrievalBadge } from "./RetrievalBadge";
 import { LazyCodeView as CodeView } from "./LazyCodeView";
 import { Icon } from "./Icon";
 import { ScoreChart } from "./ScoreChart";
@@ -46,6 +47,7 @@ function SourceCard({
     card.current.classList.add("flash");
   }, [active]);
 
+  const keyword = citation.score === null;
   const slash = citation.path.lastIndexOf("/");
   const name = citation.path.slice(slash + 1);
   const dir = slash > 0 ? citation.path.slice(0, slash + 1) : "";
@@ -53,24 +55,46 @@ function SourceCard({
 
   return (
     <section ref={card} className={`source ${active ? "active" : ""}`} aria-label={`Source ${index + 1}: ${citation.path}`}>
-      <button type="button" className="source-head" onClick={onToggle} aria-expanded={active} aria-controls={bodyId}>
-        <span className="source-num">{index + 1}</span>
-        <span className="source-file">
-          <span className="source-name">{name}</span>
-          <span className="source-dir" title={citation.path}>
-            <bdi>{dir}</bdi>
+      <div className="source-row">
+        <button type="button" className="source-head" onClick={onToggle} aria-expanded={active} aria-controls={bodyId}>
+          <span className="source-num">{index + 1}</span>
+          <span className="source-file">
+            <span className="source-name">{name}</span>
+            <span className="source-dir" title={citation.path}>
+              <bdi>{dir}</bdi>
+            </span>
           </span>
-        </span>
-        <span className="source-lines">
-          L{citation.start_line}–{citation.end_line}
-        </span>
-      </button>
-      <div className="source-score" title="Cosine similarity between the question and this excerpt">
-        <span className="score-bar" aria-hidden="true">
-          <span style={{ width: `${Math.max(0, Math.min(1, citation.score)) * 100}%` }} />
-        </span>
-        <span>similarity {citation.score.toFixed(3)}</span>
+          <span className="source-lines">
+            {citation.start_line}–{citation.end_line}
+          </span>
+        </button>
+        <button
+          type="button"
+          className="icon-btn source-open"
+          onClick={onOpen}
+          aria-label={`Open ${citation.path} at lines ${citation.start_line} to ${citation.end_line}`}
+          title="Open at these lines"
+        >
+          <Icon name="arrowRight" size={14} />
+        </button>
       </div>
+      {keyword ? (
+        <div className="source-score" title="Keyword match: these words of the question appear in the excerpt">
+          <span className="muted">matched</span>
+          {(citation.matched_terms ?? []).map((t) => (
+            <span key={t} className="term">
+              {t}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <div className="source-score" title="Cosine similarity between the question and this excerpt">
+          <span className="score-bar" aria-hidden="true">
+            <span style={{ width: `${Math.max(0, Math.min(1, citation.score ?? 0)) * 100}%` }} />
+          </span>
+          <span>similarity {citation.score?.toFixed(3)}</span>
+        </div>
+      )}
       {active && (
         <div id={bodyId} className="source-body">
           <CodeView
@@ -106,7 +130,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 /** Right-hand panel: what the selected answer was grounded in, and what the index contains. */
 export function ContextPanel({ repo, meta, answer, activeCitation, languageOf, onSelectCitation, onOpenFile, onClose }: Props) {
-  const scores = answer?.citations.map((c) => c.score) ?? [];
+  const scores = (answer?.citations ?? []).map((c) => c.score).filter((s): s is number => s !== null);
+  const allScored = !!answer && answer.citations.length > 0 && scores.length === answer.citations.length;
   const staleIndex = !!answer?.commitSha && !!repo?.commit_sha && answer.commitSha !== repo.commit_sha;
 
   return (
@@ -125,15 +150,18 @@ export function ContextPanel({ repo, meta, answer, activeCitation, languageOf, o
           {!answer ? (
             <p className="muted small">Sources for the selected answer appear here, with the exact lines that were retrieved.</p>
           ) : answer.citations.length === 0 ? (
-            <p className="muted small">No excerpt passed the relevance threshold, so the answer cites nothing.</p>
+            <p className="muted small">No excerpt matched the question closely enough, so the answer cites nothing.</p>
           ) : (
             <>
-            <ScoreChart
-              citations={answer.citations}
-              threshold={meta?.min_relevance_score ?? null}
-              active={activeCitation}
-              onSelect={(i) => onSelectCitation(i)}
-            />
+            {answer.retrievalNote && <p className="notice-inline">{answer.retrievalNote}</p>}
+            {allScored && (
+              <ScoreChart
+                scores={scores}
+                threshold={meta?.min_relevance_score ?? null}
+                active={activeCitation}
+                onSelect={(i) => onSelectCitation(i)}
+              />
+            )}
             <div className="sources">
               {answer.citations.map((c, i) => (
                 <SourceCard
@@ -158,6 +186,11 @@ export function ContextPanel({ repo, meta, answer, activeCitation, languageOf, o
               <Row label="Question">
                 <span className="clamp">{answer.question}</span>
               </Row>
+              {answer.retrieval && (
+                <Row label="Method">
+                  <RetrievalBadge method={answer.retrieval} note={answer.retrievalNote ?? null} />
+                </Row>
+              )}
               <Row label="Excerpts">
                 {answer.citations.length}
                 {meta && <span className="muted">of top {meta.retrieval_top_k}</span>}

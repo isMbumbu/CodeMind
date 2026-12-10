@@ -2,6 +2,8 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000
 
 export type JobStatus = "queued" | "cloning" | "parsing" | "embedding" | "succeeded" | "failed";
 export type RepoStatus = "pending" | "indexing" | "ready" | "failed";
+export type SearchMode = "none" | "keyword" | "semantic";
+export type RetrievalMethod = "semantic" | "keyword";
 
 export interface Job {
   id: string;
@@ -31,8 +33,10 @@ export interface Repository {
   chunk_count: number;
   created_at: string;
   indexed_at: string | null;
-  /** The snapshot being served; null until the first index succeeds. */
+  /** The snapshot being served; null until a snapshot's files are saved. */
   active_snapshot_id?: string | null;
+  /** How questions are answered now: keyword search while vectors are still being built. */
+  search_mode?: SearchMode;
   latest_job: Job | null;
 }
 
@@ -45,6 +49,8 @@ export interface Snapshot {
   chunk_count: number;
   created_at: string;
   indexed_at: string | null;
+  /** When every chunk had a vector; null while the snapshot is keyword-only. */
+  embedded_at?: string | null;
   active: boolean;
 }
 
@@ -52,7 +58,10 @@ export interface Citation {
   path: string;
   start_line: number;
   end_line: number;
-  score: number;
+  /** Cosine similarity for semantic matches; null for keyword matches. */
+  score: number | null;
+  /** Question terms a keyword match contains. */
+  matched_terms?: string[];
   snippet: string;
   url: string | null;
 }
@@ -61,6 +70,9 @@ export interface ChatResponse {
   answer: string;
   citations: Citation[];
   commit_sha: string | null;
+  retrieval?: RetrievalMethod;
+  /** Why keyword search was used when semantic search was expected. */
+  retrieval_note?: string | null;
 }
 
 /** An indexed file, without its content. */

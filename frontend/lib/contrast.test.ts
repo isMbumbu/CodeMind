@@ -34,4 +34,37 @@ describe("colour tokens meet WCAG AA (4.5:1) for text", () => {
   it("accent ink on the accent button", () => {
     expect(contrast(token("accent-ink"), token("accent"))).toBeGreaterThanOrEqual(4.5);
   });
+
+});
+
+/** An rgba() tint token composited over an opaque surface, as the browser paints it. */
+function tinted(name: string, over: string): string {
+  const m = new RegExp(`--${name}:\\s*rgba\\((\\d+),\\s*(\\d+),\\s*(\\d+),\\s*([0-9.]+)\\);`).exec(css);
+  if (!m) throw new Error(`token --${name} not found`);
+  const alpha = Number(m[4]);
+  const base = [1, 3, 5].map((i) => parseInt(over.slice(i, i + 2), 16));
+  return (
+    "#" +
+    [1, 2, 3]
+      .map((k, i) => Math.round(Number(m[k]) * alpha + base[i] * (1 - alpha)))
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("")
+  );
+}
+
+describe("text on tinted badges and notices meets WCAG AA", () => {
+  const pairs: [string, string][] = [
+    ["warn", "warn-soft"], // keyword-search badge, notices
+    ["accent", "accent-soft"], // semantic-search badge
+    ["text-2", "warn-soft"], // inline retrieval note
+    ["text", "warn-soft"],
+    ["muted", "warn-soft"],
+    ["text", "danger-soft"],
+    ["muted", "danger-soft"],
+  ];
+  for (const [fg, tint] of pairs)
+    for (const surface of ["bg", "surface"])
+      it(`--${fg} on --${tint} over --${surface}`, () => {
+        expect(contrast(token(fg), tinted(tint, token(surface)))).toBeGreaterThanOrEqual(4.5);
+      });
 });

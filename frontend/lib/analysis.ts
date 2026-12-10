@@ -278,3 +278,34 @@ export function formatDuration(seconds: number): string {
   const s = Math.round(seconds % 60);
   return m < 60 ? `${m}m ${s.toString().padStart(2, "0")}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
 }
+
+export type QuestionGroup = "Understand" | "Assess" | "Change";
+
+export interface ExampleQuestion {
+  group: QuestionGroup;
+  text: string;
+}
+
+/**
+ * Starting questions built from the repository's real structure: its largest source module, its
+ * conventional entry point and whether it has tests. Nothing is assumed that the file list does
+ * not show; with no source files only the general questions remain.
+ */
+export function exampleQuestions(files: SourceFile[]): ExampleQuestion[] {
+  const modules = summarizeModules(files).filter((m) => m.kind === "source");
+  const entry = conventionalEntryPoints(files, 1)[0];
+  const tests = files.filter((f) => isTestPath(f.path)).length;
+  const top = modules[0];
+  const out: ExampleQuestion[] = [];
+  out.push({ group: "Understand", text: "Give me an overview of the architecture and its main flow" });
+  if (entry) out.push({ group: "Understand", text: `What happens when ${entry.path} runs?` });
+  else if (top) out.push({ group: "Understand", text: `What are the responsibilities of ${top.name}?` });
+  out.push({ group: "Assess", text: "Rate the code quality and name the three biggest risks" });
+  out.push({
+    group: "Assess",
+    text: tests === 0 ? "There are no test files. Which code would be most valuable to test first?" : "Which important behaviour is not covered by tests?",
+  });
+  if (top) out.push({ group: "Change", text: `Where would a new feature in ${top.name} go, and what would it touch?` });
+  out.push({ group: "Change", text: "Where is error handling missing or inconsistent?" });
+  return out;
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, Citation } from "../lib/api";
+import { api, type Citation, type RetrievalMethod } from "../lib/api";
 
 export type Message =
   | { id: string; role: "user"; text: string; at: string }
@@ -11,6 +11,9 @@ export type Message =
       text: string;
       citations: Citation[];
       commitSha: string | null;
+      /** How the excerpts were found; absent on answers stored before it was reported. */
+      retrieval?: RetrievalMethod;
+      retrievalNote?: string | null;
       question: string;
       at: string;
       /** Round-trip time of the request, measured in the browser. */
@@ -99,6 +102,8 @@ export function useConversations() {
           text: data.answer,
           citations: data.citations,
           commitSha: data.commit_sha,
+          retrieval: data.retrieval,
+          retrievalNote: data.retrieval_note ?? null,
           question,
           at: now(),
           ms: Math.round(performance.now() - started),

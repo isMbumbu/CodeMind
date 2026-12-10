@@ -3,6 +3,7 @@ import type { SourceFile } from "./api";
 import {
   conventionalEntryPoints,
   declaredDependencies,
+  exampleQuestions,
   detectStack,
   estimateRemaining,
   formatDuration,
@@ -131,5 +132,25 @@ describe("indexing estimate", () => {
     expect(eta?.seconds).toBe(40);
     expect(formatDuration(40)).toBe("40s");
     expect(formatDuration(125)).toBe("2m 05s");
+  });
+});
+
+describe("exampleQuestions", () => {
+  const file = (path: string, line_count = 10) => ({ path, language: "python", size_bytes: 1, line_count });
+
+  it("grounds questions in the real entry point, top module and test coverage", () => {
+    const questions = exampleQuestions([file("src/api/routes.py", 300), file("src/api/models.py", 200), file("main.py", 20)]);
+    const texts = questions.map((q) => q.text);
+    expect(texts).toContain("What happens when main.py runs?");
+    expect(texts).toContain("Where would a new feature in src/api go, and what would it touch?");
+    expect(texts).toContain("There are no test files. Which code would be most valuable to test first?");
+    expect(new Set(questions.map((q) => q.group))).toEqual(new Set(["Understand", "Assess", "Change"]));
+  });
+
+  it("asks about coverage gaps when tests exist, and stays general without source files", () => {
+    expect(exampleQuestions([file("src/a.py"), file("tests/test_a.py")]).map((q) => q.text)).toContain(
+      "Which important behaviour is not covered by tests?",
+    );
+    expect(exampleQuestions([]).map((q) => q.text)).not.toContain(expect.stringContaining("undefined"));
   });
 });
