@@ -298,6 +298,8 @@ export interface GraphSummary {
   external_services: string[];
   env_vars: string[];
   imports: [string, string][];
+  /** Definitions of each kind, largest first. */
+  symbol_kinds?: Record<string, number>;
 }
 
 export type RiskLevel = "high" | "medium" | "low";

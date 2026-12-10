@@ -603,6 +603,20 @@ export default function Home() {
                 setArchModule(m || null);
                 setView("architecture");
               }}
+              onOpenImpact={(path) => {
+                setImpactTarget(`file:${path}`);
+                setImpactMode("impact");
+                setImpactQuery(null);
+                setView("impact");
+              }}
+              onGraphAction={(action) => {
+                if (action === "architecture") setView("architecture");
+                else if (action === "changes") setView("changes");
+                else {
+                  setImpactMode(action);
+                  setView("impact");
+                }
+              }}
               investigate={
                 selected && (
                   <InvestigateBox
