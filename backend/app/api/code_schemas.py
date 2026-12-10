@@ -111,3 +111,6 @@ class GraphSummaryOut(BaseModel):
     findings: list[FindingOut]
     external_services: list[str]
     env_vars: list[str]
+    imports: list[tuple[str, str]] = Field(
+        description="File-level imports between non-test files [importer, imported], for module views"
+    )

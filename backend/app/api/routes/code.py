@@ -158,6 +158,11 @@ def graph_summary(
         findings=findings,
         external_services=sorted({e.target[4:] for e in graph.edges if e.kind == "external_call"}),
         env_vars=sorted({e.target[4:] for e in graph.edges if e.kind == "reads_env"}),
+        imports=sorted(
+            (e.source[5:], e.target[5:])
+            for e in graph.edges
+            if e.kind == "imports" and not is_test_path(e.source[5:]) and not is_test_path(e.target[5:])
+        ),
     )
 
 

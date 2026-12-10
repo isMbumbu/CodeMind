@@ -154,6 +154,113 @@ export class ApiError extends Error {
   }
 }
 
+// ─── Code intelligence (static analysis of the indexed snapshot) ───
+
+export type Confidence = "confirmed" | "inferred";
+
+/** A file, definition, route, external package or environment variable in the code graph. */
+export interface CodeNode {
+  key: string;
+  type: "file" | "symbol" | "route" | "external" | "env";
+  name: string;
+  kind: string | null;
+  path: string | null;
+  line: number | null;
+  end_line: number | null;
+  signature: string | null;
+  test: boolean;
+}
+
+/** Where a relationship was found: the file and line, and what kind of link it is. */
+export interface Evidence {
+  path: string;
+  line: number;
+  kind: string;
+  detail: string | null;
+}
+
+export interface ImpactNode {
+  node: CodeNode;
+  depth: number;
+  confidence: Confidence;
+  via: string;
+  evidence: Evidence;
+}
+
+export interface CoveringTest {
+  test_file: string;
+  covers: CodeNode;
+  direct: boolean;
+  evidence: Evidence;
+  confidence: Confidence;
+}
+
+export interface Impact {
+  target: CodeNode;
+  contains: number;
+  dependents: ImpactNode[];
+  routes: ImpactNode[];
+  frontend_callers: ImpactNode[];
+  tests: CoveringTest[];
+  untested_dependents: CodeNode[];
+  side_effects: { node: CodeNode; evidence: Evidence }[];
+  entry_points: string[];
+  truncated: boolean;
+  commit_sha: string | null;
+}
+
+export interface TraceNode {
+  node: CodeNode;
+  confidence: Confidence;
+  evidence: Evidence | null;
+  repeated: boolean;
+  children: TraceNode[];
+}
+
+export interface Trace {
+  root: TraceNode;
+  truncated: boolean;
+  commit_sha: string | null;
+}
+
+export type FindingKind = "cycle" | "unused" | "untested" | "unmatched_request" | "parse_error";
+
+export interface Finding {
+  kind: FindingKind;
+  confidence: Confidence;
+  message: string;
+  nodes: CodeNode[];
+  path: string | null;
+  line: number | null;
+}
+
+export interface CodeRoute {
+  key: string;
+  method: string;
+  path: string;
+  file: string;
+  line: number;
+  handler: CodeNode | null;
+  callers: number;
+  tested: boolean;
+}
+
+export interface GraphSummary {
+  analyzer_version: string;
+  commit_sha: string | null;
+  files_analyzed: number;
+  files_total: number;
+  symbols: number;
+  edges: Record<string, number>;
+  inferred_edges: number;
+  routes: CodeRoute[];
+  entry_points: CodeNode[];
+  findings: Finding[];
+  external_services: string[];
+  env_vars: string[];
+  imports: [string, string][];
+}
+
 export const LOGIN_URL = `${API_URL}/api/auth/github/login`;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -212,6 +319,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ repository_id: repositoryId, question, history }),
     }),
+  graph: (id: string) => request<GraphSummary>(`/api/repositories/${id}/graph`),
+  searchCode: (id: string, q: string) =>
+    request<CodeNode[]>(`/api/repositories/${id}/graph/search?q=${encodeURIComponent(q)}`),
+  impact: (id: string, target: string) =>
+    request<Impact>(`/api/repositories/${id}/impact?target=${encodeURIComponent(target)}`),
+  trace: (id: string, start: string) =>
+    request<Trace>(`/api/repositories/${id}/trace?start=${encodeURIComponent(start)}`),
   // Readiness answers 503 with a body when degraded, so read it directly.
   readiness: async (): Promise<Readiness> =>
     (await fetch(`${API_URL}/health/ready`)).json() as Promise<Readiness>,

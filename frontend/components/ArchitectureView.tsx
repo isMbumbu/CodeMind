@@ -2,8 +2,10 @@
 
 import { useMemo } from "react";
 import type { FilesState } from "../hooks/useRepoFiles";
+import { useResource } from "../hooks/useResource";
 import { conventionalEntryPoints, isTestPath, moduleOf, summarizeModules, type ModuleSummary } from "../lib/analysis";
-import type { Repository } from "../lib/api";
+import { api, type GraphSummary, type Repository } from "../lib/api";
+import { CodeInsights } from "./CodeInsights";
 import { LANGUAGE_COLORS } from "./OverviewView";
 import { Icon } from "./Icon";
 import { Skeleton } from "./ui";
@@ -13,16 +15,18 @@ interface Props {
   files: FilesState;
   module: string | null;
   onSelectModule: (module: string | null) => void;
-  onOpenFile: (path: string) => void;
+  onOpenFile: (path: string, line?: number) => void;
   onAsk: (question: string) => void;
+  onImpact: (key: string, mode?: "impact" | "trace") => void;
 }
 
 /**
- * Structure of the indexed repository. Relationships between modules are not drawn yet: they
- * come from static analysis (imports and calls), which is a separate stage. Until then this view
- * shows only what the index proves: modules, their files, sizes, tests and entry-point files.
+ * Structure of the indexed repository: modules, their files, sizes, tests and entry points from
+ * the index, and API routes, package dependencies and assessments from static analysis of the
+ * same commit (CodeInsights). Nothing is inferred from file names alone.
  */
-export function ArchitectureView({ repo, files, module, onSelectModule, onOpenFile, onAsk }: Props) {
+export function ArchitectureView({ repo, files, module, onSelectModule, onOpenFile, onAsk, onImpact }: Props) {
+  const graph = useResource<GraphSummary>(`${repo.id}|${repo.commit_sha ?? ""}`, () => api.graph(repo.id));
   const loadedFiles = files.status === "loaded" ? files.files : null;
   const modules = useMemo(() => (loadedFiles ? summarizeModules(loadedFiles) : null), [loadedFiles]);
   const languages = useMemo(() => {
@@ -111,7 +115,7 @@ export function ArchitectureView({ repo, files, module, onSelectModule, onOpenFi
                   </button>
                 ))}
             </div>
-            <DependencyNotice />
+            <CodeInsights graph={graph} scope={null} onOpenFile={onOpenFile} onImpact={onImpact} />
           </div>
         ) : (
           <>
@@ -203,25 +207,10 @@ export function ArchitectureView({ repo, files, module, onSelectModule, onOpenFi
                 )}
               </section>
             </div>
-            <DependencyNotice />
+            <CodeInsights graph={graph} scope={current.name} onOpenFile={onOpenFile} onImpact={onImpact} />
           </>
         )}
       </section>
     </div>
-  );
-}
-
-function DependencyNotice() {
-  return (
-    <aside className="notice">
-      <Icon name="graph" size={16} />
-      <div>
-        <strong>Dependencies, layers and coupling hotspots are not shown yet.</strong>
-        <p>
-          They need the import and call graph from static analysis, which CodeMind is adding next. This view will not
-          guess relationships from file names: every edge will come from parsed code, marked verified or inferred.
-        </p>
-      </div>
-    </aside>
   );
 }

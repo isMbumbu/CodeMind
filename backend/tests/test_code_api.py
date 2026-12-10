@@ -53,6 +53,8 @@ def test_summary_lists_routes_findings_and_boundaries(client: TestClient) -> Non
     assert {"cycle", "untested", "unused", "unmatched_request"} <= kinds
     assert "SMS_API_KEY" in body["env_vars"] and "httpx" in body["external_services"]
     assert body["edges"]["calls"] > 0 and body["inferred_edges"] > 0
+    assert ["backend/app/services/pricing.py", "backend/app/services/discounts.py"] in body["imports"]
+    assert not any("tests/" in a or "tests/" in b for a, b in body["imports"])
 
 
 def test_impact_endpoint_matches_the_answer_key(client: TestClient) -> None:
