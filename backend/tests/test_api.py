@@ -201,3 +201,7 @@ def test_model_specific_citation_brackets_are_normalized() -> None:
 
     text = "See 【src/a.py:1-49】 and 【docs/b.md:7†L1-L3】 and [c.py:2-3]."
     assert normalize_citations(text) == "See [src/a.py:1-49] and [docs/b.md:7] and [c.py:2-3]."
+    # gpt-oss writes a non-breaking hyphen (U+2011) in line ranges.
+    assert (
+        normalize_citations("[src/s.py:211\u2011218] [a.py:L3 \u2013 L9]") == "[src/s.py:211-218] [a.py:3-9]"
+    )

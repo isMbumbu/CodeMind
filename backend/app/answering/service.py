@@ -50,17 +50,28 @@ def format_context(chunks: list[RetrievedChunk]) -> str:
 
 
 # Some models (gpt-oss) cite with their own brackets, e.g. 【src/a.py:1-49】 or 【src/a.py:1-49†L3】.
-_FOREIGN_CITATION = re.compile(r"【\s*([^\s【】:†]+):L?(\d+)(?:\s*[-\u2013]\s*L?(\d+))?[^【】]*】")
+_FOREIGN_CITATION = re.compile(
+    r"【\s*([^\s【】:†]+):L?(\d+)(?:\s*[-\u2010-\u2015\u2212]\s*L?(\d+))?[^【】]*】"
+)
+
+
+# Dashes models put between line numbers: hyphen, non-breaking hyphen (gpt-oss), figure dash,
+# en and em dash, horizontal bar, minus sign.
+_DASHES = "\u2010\u2011\u2012\u2013\u2014\u2015\u2212"
+_ODD_DASH_CITATION = re.compile(rf"\[([^\s\[\]:]+):L?(\d+)\s*[{_DASHES}]\s*L?(\d+)\]")
 
 
 def normalize_citations(text: str) -> str:
-    """Rewrite model-specific citation brackets into the documented [path:start-end] form."""
+    """Rewrite model-specific citations into the documented [path:start-end] form: foreign
+    brackets such as 【path:1-49】, and typographic dashes between line numbers such as
+    the non-breaking hyphen (U+2011)."""
 
     def bracket(match: re.Match[str]) -> str:
         path, start, end = match.group(1), match.group(2), match.group(3)
         return f"[{path}:{start}-{end}]" if end else f"[{path}:{start}]"
 
-    return _FOREIGN_CITATION.sub(bracket, text)
+    text = _FOREIGN_CITATION.sub(bracket, text)
+    return _ODD_DASH_CITATION.sub(bracket, text)
 
 
 def answer_question(question: str, chunks: list[RetrievedChunk], chat_model: ChatModel) -> Answer:
