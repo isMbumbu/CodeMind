@@ -26,6 +26,21 @@ paths, line ranges, and GitHub permalinks.
 - **Grounded Q&A.** Answers come from vector search plus a prompt-grounded answer. When nothing
   relevant is found, CodeMind says so without calling the model. Citations link to the exact lines
   on GitHub.
+- **Code intelligence from static analysis.** Python (`ast`) and JavaScript/TypeScript
+  (Tree-sitter) files are parsed into definitions, imports, calls, renders, routes, HTTP requests,
+  models and environment reads. These are linked into a graph per indexed commit, with frontend
+  requests matched to backend routes. Every relationship cites a file and line, and is marked
+  *confirmed* (resolved by the language's rules) or *inferred* (matched by URL or by a unique
+  name). On top of the graph:
+  - **Change Impact:** what depends on a definition or file, which API routes and frontend code
+    reach it, which tests reach it, and which callers no test reaches.
+  - **Flow trace:** what a function, component or route runs, across frontend and backend.
+  - **Architecture:** routes, package dependencies, and assessments (import cycles, requests to
+    missing routes, untested callers, possibly unused code).
+  - **Graph-aware chat:** naming a definition in a question brings in its code, its call sites and
+    these facts.
+
+  See [ADR 0007](docs/decisions/0007-code-graph.md).
 - **Operations.** Alembic migrations, request IDs and structured logs, and a readiness endpoint that
   checks PostgreSQL, Qdrant, Redis and that the model provider actually answers.
 - **Developer workspace UI.** A three-panel interface: repository switcher, file explorer and
@@ -145,7 +160,11 @@ celery -A app.worker.celery_app worker --loglevel=INFO
 | `GET` | `/api/meta` | Configured models and retrieval/chunking settings (no URLs or keys) |
 | `GET` | `/api/repositories/{id}/files` | Indexed files: path, language, size, line count |
 | `GET` | `/api/repositories/{id}/file?path=` | One indexed file's content at the indexed commit |
-| `POST` | `/api/chat` `{repository_id, question}` | Grounded answer with citations |
+| `POST` | `/api/chat` `{repository_id, question, history?}` | Grounded answer with citations; up to 10 previous turns for follow-ups |
+| `GET` | `/api/repositories/{id}/graph` | Code graph summary: counts, routes, entry points, findings, services, env vars, file imports |
+| `GET` | `/api/repositories/{id}/graph/search?q=` | Find definitions and files by name |
+| `GET` | `/api/repositories/{id}/impact?target=` | Impact of changing a node (`sym:path#name`, `file:path` or `route:METHOD /path`) |
+| `GET` | `/api/repositories/{id}/trace?start=&depth=` | What a node runs, as a tree with evidence |
 | `GET` | `/health`, `/health/ready` | Liveness and dependency readiness |
 
 ## Configuration
@@ -162,7 +181,8 @@ settings:
 - `CHUNK_LINES`, `CHUNK_OVERLAP`, `CHUNK_MAX_TOKENS`
 - Safety limits: `MAX_FILE_BYTES`, `MAX_FILES`, `MAX_CHUNKS`
 - Retrieval: `RETRIEVAL_TOP_K`, `MIN_RELEVANCE_SCORE`. The threshold has not been calibrated yet;
-  it will be measured once the evaluation harness exists.
+  it will be measured once the evaluation harness exists. `ANSWER_CONTEXT_TOKENS` (default 4,500)
+  caps the excerpts sent with a question, to stay within free chat tiers' request limits.
 
 ## Commit snapshots and incremental indexing
 
@@ -204,11 +224,17 @@ See [ADR 0006](docs/decisions/0006-identity-and-quotas.md).
   verified against them.
 - No retrieval or answer-quality numbers are published yet, because the evaluation harness does not
   exist yet.
+- Static analysis does not see dynamic dispatch, dependency injection, reflection or code that
+  frameworks call by registration. Method calls on values of unknown type are linked only when the
+  method name is unique in the repository (marked inferred). Only Python, JavaScript and
+  TypeScript are analysed. The analyzer is tested against a hand-checked answer key for one
+  fixture repository; its precision on other repositories has not been measured.
 
 ## Roadmap
 
-1. **Code intelligence:** tree-sitter symbol chunking (Python and TypeScript first); a symbol,
-   import and reference graph in PostgreSQL; hybrid keyword and vector retrieval.
+1. **Code intelligence:** symbol-aware chunking using the definitions the analyzer already
+   extracts; fused keyword and vector retrieval; impact of a diff or pull request (comparing two
+   snapshots' graphs). The code graph itself is done (see above).
 2. **Agent:** OpenAI tool calling over `search_code`, `read_file`, `find_symbol`, `find_references`
    and `get_dependencies`; citation verification; an "insufficient evidence" fallback; architecture,
    flow tracing, bug analysis and test generation modes.
