@@ -79,6 +79,7 @@ def chat(
             query=retrieval_query(request.question, history),
             top_k=settings.retrieval_top_k,
             min_score=settings.min_relevance_score,
+            method=settings.retrieval_method,
         )
         graph = _graph_context(db, snapshot, request.question)
         chunks = merge(

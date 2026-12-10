@@ -106,7 +106,7 @@ def test_chat_without_evidence_only_classifies_the_message(
         "answer": NO_EVIDENCE_ANSWER,
         "citations": [],
         "commit_sha": FIXTURE_SHA,
-        "retrieval": "semantic",
+        "retrieval": "hybrid",
         "retrieval_note": None,
         "scope": "repository",
     }

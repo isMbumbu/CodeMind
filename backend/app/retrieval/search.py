@@ -1,13 +1,20 @@
 """Retrieval over the served snapshot of a repository.
 
-`retrieve` picks the method: semantic (vector) search once the snapshot's vectors are complete,
-keyword (BM25) search before that, and keyword search as a fallback when the embedding
-provider cannot embed the question (for example while an index job uses the whole quota).
+`retrieve` picks the method:
+
+- hybrid, once the snapshot's vectors are complete: vector and keyword (BM25) results fused by
+  reciprocal rank (RRF). Embeddings find code that answers in other words; keywords find exact
+  identifiers, file names and error strings that embeddings blur;
+- keyword search before the vectors exist, and as a fallback when the embedding provider cannot
+  embed the question (for example while an index job uses the whole quota).
+
 Every result is hydrated from PostgreSQL, so nothing is cited that the database does not hold.
 """
 
 import logging
+import re
 import uuid
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -22,7 +29,15 @@ from app.vectorstore.qdrant_store import QdrantVectorStore
 
 logger = logging.getLogger(__name__)
 
-RetrievalMode = Literal["semantic", "keyword"]
+RetrievalMode = Literal["hybrid", "semantic", "keyword"]
+RetrievalMethod = Literal["hybrid", "semantic"]  # what to use once vectors exist
+
+# Reciprocal rank fusion: score = sum over methods of 1 / (RRF_K + rank). 60 is the constant from
+# Cormack et al. (2009); it keeps one method's top hit from dominating the other's list.
+RRF_K = 60
+# Each method contributes this many candidates per result requested.
+CANDIDATES_PER_RESULT = 2
+_CODE_TERM = re.compile(r"_|[a-z][A-Z]|\.")
 
 VECTORS_PENDING_NOTE = (
     "Semantic search is still being built for this commit; these results come from keyword search."
@@ -63,25 +78,63 @@ def retrieve(
     query: str,
     top_k: int,
     min_score: float,
+    method: RetrievalMethod = "hybrid",
 ) -> Retrieval:
-    keyword_args = (db, keyword_cache, snapshot.repository_id, snapshot.id, query, top_k)
     if not snapshot.semantic_ready:
-        return Retrieval("keyword", keyword_search(*keyword_args), VECTORS_PENDING_NOTE)
+        keyword = keyword_search(db, keyword_cache, snapshot.repository_id, snapshot.id, query, top_k)
+        return Retrieval("keyword", keyword, VECTORS_PENDING_NOTE)
+    pool = top_k * CANDIDATES_PER_RESULT if method == "hybrid" else top_k
     try:
-        chunks = semantic_search(
+        semantic = semantic_search(
             db,
             store=store,
             embedder=embedder,
             repository_id=snapshot.repository_id,
             snapshot_id=snapshot.id,
             query=query,
-            top_k=top_k,
+            top_k=pool,
             min_score=min_score,
         )
     except EmbeddingError as exc:
         logger.warning("Query embedding failed (%s); answering from keyword search", exc)
-        return Retrieval("keyword", keyword_search(*keyword_args), PROVIDER_DOWN_NOTE)
-    return Retrieval("semantic", chunks)
+        keyword = keyword_search(db, keyword_cache, snapshot.repository_id, snapshot.id, query, top_k)
+        return Retrieval("keyword", keyword, PROVIDER_DOWN_NOTE)
+    if method == "semantic":
+        return Retrieval("semantic", semantic)
+    keyword = keyword_search(db, keyword_cache, snapshot.repository_id, snapshot.id, query, pool)
+    return Retrieval("hybrid", fuse(semantic, keyword, top_k))
+
+
+def fuse(semantic: list[RetrievedChunk], keyword: list[RetrievedChunk], top_k: int) -> list[RetrievedChunk]:
+    """Reciprocal rank fusion of the two ranked lists. A chunk keeps its cosine score from vector
+    search (None if only keywords found it) and its matched terms from keyword search.
+
+    When vector search found nothing above the relevance threshold, keyword hits count only if
+    they match an identifier written as code or at least two different words: otherwise a
+    question unrelated to the code ("tell me a joke about Python") would reach the model with
+    excerpts that merely share one word with it."""
+    if not semantic:
+        keyword = [c for c in keyword if _strong(c)]
+    scores: dict[uuid.UUID, float] = defaultdict(float)
+    chunks: dict[uuid.UUID, RetrievedChunk] = {}
+    for ranked in (semantic, keyword):
+        for rank, chunk in enumerate(ranked, start=1):
+            scores[chunk.chunk_id] += 1.0 / (RRF_K + rank)
+            seen = chunks.get(chunk.chunk_id)
+            if seen is None:
+                chunks[chunk.chunk_id] = chunk
+            elif chunk.matched_terms and not seen.matched_terms:
+                chunks[chunk.chunk_id] = RetrievedChunk(
+                    **{**seen.__dict__, "matched_terms": chunk.matched_terms}
+                )
+    semantic_rank = {c.chunk_id: i for i, c in enumerate(semantic)}
+    order = sorted(scores, key=lambda cid: (-scores[cid], semantic_rank.get(cid, len(semantic))))
+    return [chunks[cid] for cid in order[:top_k]]
+
+
+def _strong(chunk: RetrievedChunk) -> bool:
+    terms = {t.lower() for t in chunk.matched_terms}
+    return len(terms) >= 2 or any(_CODE_TERM.search(t) for t in chunk.matched_terms)
 
 
 def semantic_search(

@@ -5,7 +5,7 @@ export type JobStatus =
   "queued" | "cloning" | "parsing" | "embedding" | "succeeded" | "failed";
 export type RepoStatus = "pending" | "indexing" | "ready" | "failed";
 export type SearchMode = "none" | "keyword" | "semantic";
-export type RetrievalMethod = "semantic" | "keyword";
+export type RetrievalMethod = "hybrid" | "semantic" | "keyword";
 
 export interface Job {
   id: string;

@@ -4022,7 +4022,8 @@ button.list-row:hover {
   font: 500 11.5px var(--font-ui);
   white-space: nowrap;
 }
-.retrieval-badge.semantic {
+.retrieval-badge.semantic,
+.retrieval-badge.hybrid {
   background: var(--accent-soft);
   color: var(--accent);
 }

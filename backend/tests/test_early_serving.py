@@ -113,10 +113,13 @@ def test_chat_falls_back_to_keyword_search_when_the_query_cannot_be_embedded(
     assert {"src/web/billing.ts", "src/web/routes.ts"} <= {c["path"] for c in body["citations"]}
 
 
-def test_semantic_answers_carry_similarity_scores(client: TestClient) -> None:
+def test_hybrid_answers_carry_similarity_scores_and_matched_terms(client: TestClient) -> None:
     repo_id = client.post("/api/repositories", json={"url": REPO_URL}).json()["repository"]["id"]
     body = client.post(
         "/api/chat", json={"repository_id": repo_id, "question": "authenticate username password"}
     ).json()
-    assert body["retrieval"] == "semantic" and body["retrieval_note"] is None
-    assert all(isinstance(c["score"], float) and c["matched_terms"] == [] for c in body["citations"])
+    assert body["retrieval"] == "hybrid" and body["retrieval_note"] is None
+    # Each excerpt shows how it was found: a similarity score (vectors), matched words (keywords), or both.
+    assert body["citations"]
+    assert all(isinstance(c["score"], float) or c["matched_terms"] for c in body["citations"])
+    assert any(c["matched_terms"] for c in body["citations"])
