@@ -80,4 +80,16 @@ describe("AnswerBody", () => {
     await userEvent.click(screen.getByRole("button", { name: /auth\.py:8-12/ }));
     expect(onCite).toHaveBeenCalledWith(0);
   });
+
+  it("turns <br> written by the model into line breaks without rendering HTML", () => {
+    const { container } = render(
+      <AnswerBody messageId="m1" citations={[]} text={"| Layer | Role |\n|---|---|\n| Frontend | React<br>• Vite<br/>• Tailwind |"} />,
+    );
+    const cell = container.querySelectorAll("td")[1];
+    expect(cell.querySelectorAll("br")).toHaveLength(2);
+    expect(cell.textContent).toBe("React• Vite• Tailwind");
+    expect(container.textContent).not.toContain("<br");
+    expect(container.querySelector(".md-table table")).not.toBeNull();
+  });
 });
+

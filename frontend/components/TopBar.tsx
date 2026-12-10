@@ -13,6 +13,8 @@ interface Props {
   panelOpen: boolean;
   onTogglePanel: () => void;
   onOpenSidebar: () => void;
+  sidebarCollapsed: boolean;
+  onToggleSidebar: () => void;
 }
 
 function Status({ connection }: { connection: Connection }) {
@@ -32,10 +34,19 @@ function Status({ connection }: { connection: Connection }) {
   );
 }
 
-export function TopBar({ repo, title, subtitle, connection, panelOpen, onTogglePanel, onOpenSidebar }: Props) {
+export function TopBar(props: Props) {
+  const { repo, title, subtitle, connection, panelOpen, onTogglePanel, onOpenSidebar, sidebarCollapsed, onToggleSidebar } = props;
   return (
     <header className="topbar">
       <IconButton icon="menu" label="Open sidebar" className="only-mobile" onClick={onOpenSidebar} />
+      <IconButton
+        icon="sidebar"
+        label={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
+        shortcut="⌘B"
+        className="only-desktop"
+        aria-pressed={!sidebarCollapsed}
+        onClick={onToggleSidebar}
+      />
       <div className="crumbs">
         {repo && (
           <>

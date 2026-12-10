@@ -1,4 +1,4 @@
-import { isValidElement, useId, useState, type ReactElement, type ReactNode } from "react";
+import { Children, isValidElement, useId, useState, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Citation } from "../lib/api";
@@ -15,6 +15,19 @@ interface Props {
   /** Called with the index of the retrieved citation a chip refers to. */
   onCite?: (index: number) => void;
   activeCitation?: number | null;
+}
+
+// Models often write <br> inside table cells, where Markdown has no line break. Raw HTML is never
+// rendered, so the tag becomes this marker and then a real <br> element (see withBreaks).
+const BREAK = "\u2028";
+const BR_TAG = /<br\s*\/?>/gi;
+
+function withBreaks(children: ReactNode): ReactNode {
+  return Children.map(children, (child) =>
+    typeof child === "string" && child.includes(BREAK)
+      ? child.split(BREAK).flatMap((part, i) => (i === 0 ? [part.trimEnd()] : [<br key={i} />, part.trimStart()]))
+      : child,
+  );
 }
 
 function textOf(node: ReactNode): string {
@@ -49,6 +62,15 @@ function MarkdownCodeBlock({ children }: { children?: ReactNode }) {
 export function AnswerBody({ text, citations, onCite, activeCitation = null }: Props) {
   const components: Components = {
     pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>,
+    td: ({ children }) => <td>{withBreaks(children)}</td>,
+    th: ({ children }) => <th>{withBreaks(children)}</th>,
+    p: ({ children }) => <p>{withBreaks(children)}</p>,
+    li: ({ children }) => <li>{withBreaks(children)}</li>,
+    table: ({ children }) => (
+      <div className="md-table">
+        <table>{children}</table>
+      </div>
+    ),
     a({ href, children }) {
       const ref = refFromHref(href);
       if (!ref) {
@@ -90,7 +112,7 @@ export function AnswerBody({ text, citations, onCite, activeCitation = null }: P
 
   const render = (markdown: string) => (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-      {linkifyCitations(markdown)}
+      {linkifyCitations(markdown.replace(BR_TAG, BREAK))}
     </ReactMarkdown>
   );
 

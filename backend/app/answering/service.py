@@ -39,6 +39,7 @@ Only when the question asks for advice or a judgement, or a concrete problem is 
 ## Not shown in the excerpts
 What the answer could not verify from the excerpts.
 Keep it concise. Use code blocks only for short, relevant snippets copied from the excerpts.
+Never write HTML tags. Use a table only for short, comparable values; explain in bullets or prose.
 """
 
 

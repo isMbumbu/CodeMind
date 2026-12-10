@@ -27,14 +27,16 @@ function Node({
   activePath: string | null;
   onOpen: (path: string) => void;
 }) {
-  const indent = { paddingLeft: 8 + depth * 12 };
+  // A folder row is chevron + icon + name; a file row has no chevron, so it is shifted by the
+  // chevron's width (12px) and gap (6px) to line its icon up with sibling folders' icons.
+  const indent = { paddingLeft: 8 + depth * 14 };
   if (node.kind === "file") {
     return (
       <li role="treeitem" aria-selected={node.path === activePath}>
         <button
           type="button"
           className={`tree-row ${node.path === activePath ? "active" : ""}`}
-          style={indent}
+          style={{ paddingLeft: indent.paddingLeft + 18 }}
           onClick={() => onOpen(node.path)}
           title={`${node.path} · ${node.file.line_count.toLocaleString()} lines`}
         >
@@ -47,7 +49,13 @@ function Node({
   const open = expanded.has(node.path);
   return (
     <li role="treeitem" aria-expanded={open} aria-selected={false}>
-      <button type="button" className="tree-row dir" style={indent} onClick={() => toggle(node.path)}>
+      <button
+        type="button"
+        className="tree-row dir"
+        style={indent}
+        onClick={() => toggle(node.path)}
+        title={`${node.path} · ${node.fileCount} file${node.fileCount === 1 ? "" : "s"}`}
+      >
         <Icon name={open ? "chevronDown" : "chevronRight"} size={12} className="tree-chevron" />
         <Icon name="folder" size={14} className="tree-icon" />
         <span className="tree-name">{node.name}</span>

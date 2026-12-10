@@ -25,6 +25,7 @@ import { canAsk, displayState } from "../lib/format";
 
 const SELECTED_KEY = "codemind.selectedRepo";
 const WIDE_QUERY = "(min-width: 1280px)";
+const COLLAPSED_KEY = "codemind.sidebarCollapsed";
 
 type Range = { start: number; end: number };
 type Answer = Extract<Message, { role: "assistant" }>;
@@ -41,7 +42,8 @@ export default function Home() {
   const [view, setView] = useState<View>("workspace");
   const [openFile, setOpenFile] = useState<{ path: string; range: Range | null } | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false); // the drawer on small screens
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false); // hidden on large screens
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [tabs, setTabs] = useState<string[]>([]);
@@ -65,6 +67,7 @@ export default function Home() {
   // Restore the last repository, and open the context panel by default on wide screens.
   useEffect(() => {
     setChosenId(window.localStorage.getItem(SELECTED_KEY));
+    setSidebarCollapsed(window.localStorage.getItem(COLLAPSED_KEY) === "1");
     setPanelOpen(window.matchMedia?.(WIDE_QUERY).matches ?? false);
   }, []);
 
@@ -207,6 +210,19 @@ export default function Home() {
     return true;
   };
 
+  function toggleSidebar() {
+    if (!window.matchMedia?.("(min-width: 860px)").matches) {
+      setSidebarOpen((open) => !open);
+      return;
+    }
+    setSidebarCollapsed((collapsed) => {
+      window.localStorage.setItem(COLLAPSED_KEY, collapsed ? "0" : "1");
+      return !collapsed;
+    });
+  }
+  const toggleSidebarRef = useRef(toggleSidebar);
+  toggleSidebarRef.current = toggleSidebar;
+
   // Global shortcuts: "/" focuses the composer, ⌘K switches repository, ⌘. toggles the panel.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -216,6 +232,9 @@ export default function Home() {
         e.preventDefault();
         setSwitcherOpen(false);
         setPaletteOpen((open) => !open);
+      } else if (mod && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        toggleSidebarRef.current();
       } else if (mod && e.key === ".") {
         e.preventDefault();
         setPanelOpen((open) => !open);
@@ -251,6 +270,7 @@ export default function Home() {
     { id: "overview", label: "Go to overview", icon: "overview", run: () => navigate("overview") },
     { id: "workspace", label: "Go to AI workspace", icon: "chat", run: () => navigate("workspace") },
     { id: "settings", label: "Open settings", icon: "settings", run: () => navigate("settings") },
+    { id: "sidebar", label: sidebarCollapsed ? "Show sidebar" : "Hide sidebar", icon: "sidebar", shortcut: "⌘B", run: toggleSidebar },
     { id: "panel", label: panelOpen ? "Hide context panel" : "Show context panel", icon: "panel", shortcut: "⌘.", run: () => setPanelOpen((o) => !o) },
     { id: "add", label: "Index a new repository", icon: "plus", run: () => { setSidebarOpen(true); setSwitcherOpen(true); } },
     { id: "reindex", label: "Re-index current repository", icon: "refresh", run: () => selected && void run(() => api.reindex(selected.id)), disabled: !selected || state === "indexing" },
@@ -260,7 +280,9 @@ export default function Home() {
 
   return (
     <SessionContext.Provider value={session.me}>
-    <div className={`app ${panelOpen ? "panel-open" : ""} ${sidebarOpen ? "sidebar-open" : ""}`}>
+    <div
+      className={`app ${panelOpen ? "panel-open" : ""} ${sidebarOpen ? "sidebar-open" : ""} ${sidebarCollapsed ? "side-collapsed" : ""}`}
+    >
       <Sidebar
         repos={repos}
         loaded={loaded}
@@ -290,6 +312,8 @@ export default function Home() {
           panelOpen={panelOpen}
           onTogglePanel={() => setPanelOpen((o) => !o)}
           onOpenSidebar={() => setSidebarOpen(true)}
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebar={toggleSidebar}
         />
 
         {error && (

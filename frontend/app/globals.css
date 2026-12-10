@@ -3,15 +3,15 @@
    lib/contrast.test.ts); re-run it when changing tokens. */
 
 :root {
-  /* Palette: graphite surfaces with a single lime accent. */
-  --bg: #101318;
-  --bg-side: #0e1115;
-  --surface: #191f27;
-  --surface-2: #1e252e;
-  --surface-3: #252d38;
-  --hover: #1c232c;
-  --border: #252d37;
-  --border-strong: #323b47;
+  /* Palette: neutral charcoal surfaces, one lime accent used sparingly. */
+  --bg: #0f1012;
+  --bg-side: #0b0c0e;
+  --surface: #16181b;
+  --surface-2: #1c1e22;
+  --surface-3: #26292e;
+  --hover: #1a1c1f;
+  --border: #232529;
+  --border-strong: #303339;
 
   --text: #e6eaf0;
   --text-2: #c4cbd5;
@@ -30,13 +30,42 @@
   --info: #6aaef0;
   --info-soft: rgba(106, 174, 240, 0.12);
 
+  /* Shape */
+  --radius-sm: 4px;
   --radius: 6px;
   --radius-lg: 8px;
+  --radius-xl: 12px;
   --side-w: 248px;
   --panel-w: 380px;
   --topbar-h: 48px;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-raised: 0 10px 28px -14px rgba(0, 0, 0, 0.7);
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--border-strong);
+
+  /* Spacing: a 4px scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Type scale */
+  --fs-xs: 11.5px;
+  --fs-sm: 12.5px;
+  --fs-base: 13.5px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+  --reading-width: 760px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --fast: 120ms var(--ease);
+  --medium: 180ms var(--ease);
 
   --font-ui: var(--font-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-code: var(--font-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -3755,7 +3784,7 @@ button.list-row:hover {
   padding: 0 10px 0 6px;
   border-color: transparent;
   background: var(--surface);
-  transition: background 0.12s, border-color 0.12s;
+  transition: background var(--fast), border-color var(--fast);
 }
 .switcher-btn:hover {
   border-color: var(--border-strong);
@@ -3809,7 +3838,7 @@ button.list-row:hover {
   height: 32px;
   padding: 0 10px;
   color: var(--muted);
-  transition: background 0.12s, color 0.12s;
+  transition: background var(--fast), color var(--fast);
 }
 .nav-item svg {
   color: var(--subtle);
@@ -3845,7 +3874,7 @@ button.list-row:hover {
   letter-spacing: 0.01em;
   text-transform: none;
   text-align: left;
-  transition: color 0.12s, background 0.12s;
+  transition: color var(--fast), background var(--fast);
 }
 .side-label:hover {
   background: var(--hover);
@@ -3959,7 +3988,7 @@ button.list-row:hover {
   width: 2px;
   border-radius: 2px;
   background: var(--border);
-  transition: background 0.15s;
+  transition: background var(--medium);
 }
 .turn-out.active::before {
   background: var(--accent);
@@ -4029,7 +4058,7 @@ button.list-row:hover {
   border-radius: 999px;
   color: var(--muted);
   font: 500 12px var(--font-ui);
-  transition: border-color 0.12s, color 0.12s, background 0.12s;
+  transition: border-color var(--fast), color var(--fast), background var(--fast);
 }
 .sources-btn:hover {
   border-color: var(--border-strong);
@@ -4181,7 +4210,7 @@ button.list-row:hover {
   background: var(--surface);
   font: 11.5px var(--font-code);
   vertical-align: 1px;
-  transition: border-color 0.12s, background 0.12s;
+  transition: border-color var(--fast), background var(--fast);
 }
 .cite-num {
   min-width: 18px;
@@ -4275,10 +4304,10 @@ button.cite-chip:hover .cite-file,
 }
 .composer {
   border: 1px solid var(--border-strong);
-  border-radius: 14px;
+  border-radius: var(--radius-xl);
   background: var(--surface);
   box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.5);
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color var(--medium), box-shadow var(--medium);
 }
 .composer:hover:not(.is-disabled) {
   border-color: color-mix(in srgb, var(--border-strong) 60%, var(--muted));
@@ -4324,7 +4353,7 @@ button.cite-chip:hover .cite-file,
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  transition: background 0.12s;
+  transition: background var(--fast);
 }
 .link-btn {
   color: var(--subtle);
@@ -4351,7 +4380,7 @@ button.cite-chip:hover .cite-file,
 }
 .source {
   border-radius: var(--radius-lg);
-  transition: background 0.12s;
+  transition: background var(--fast);
 }
 .source:hover {
   background: var(--surface);
@@ -4443,7 +4472,7 @@ button.cite-chip:hover .cite-file,
   border-radius: var(--radius);
   color: var(--subtle);
   opacity: 0;
-  transition: opacity 0.12s, background 0.12s, color 0.12s;
+  transition: opacity var(--fast), background var(--fast), color var(--fast);
 }
 .source:hover .source-open,
 .source.active .source-open,
@@ -4501,7 +4530,7 @@ button.cite-chip:hover .cite-file,
   margin-bottom: 10px;
 }
 .ctx-chevron {
-  transition: transform 0.15s;
+  transition: transform var(--medium);
 }
 .ctx-details[open] .ctx-chevron {
   transform: rotate(90deg);
@@ -4569,5 +4598,263 @@ button.cite-chip:hover .cite-file,
   min-width: 0;
 }
 .source-body .code-view {
+  overflow-x: auto;
+}
+
+/* ─── Answer typography: tables, inline code, unverified references ─── */
+.md-table {
+  margin: 12px 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.markdown .md-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.markdown .md-table th,
+.markdown .md-table td {
+  min-width: 9ch;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: normal;
+  word-break: normal;
+  vertical-align: top;
+  text-align: left;
+}
+.markdown .md-table td:first-child {
+  min-width: 12ch;
+  color: var(--text);
+  font-weight: 500;
+}
+.markdown .md-table tr:last-child td {
+  border-bottom: 0;
+}
+.markdown .md-table th {
+  background: var(--surface);
+  color: var(--subtle);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.out-body .markdown :not(pre) > code {
+  padding: 1px 5px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.86em;
+}
+.cite-chip.unsupported {
+  height: auto;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px dotted color-mix(in srgb, var(--warn) 70%, transparent);
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+}
+.cite-chip.unsupported svg {
+  color: var(--warn);
+}
+
+/* ═════════════ Layout and system refinements ═════════════ */
+
+/* Collapsible sidebar (large screens); the drawer takes over below 860px. */
+.only-desktop {
+  display: inline-grid;
+}
+.app.side-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app.side-collapsed.panel-open {
+  grid-template-columns: minmax(0, 1fr) var(--panel-w);
+}
+.app.side-collapsed > .sidebar,
+.app.side-collapsed > .sidebar-scrim {
+  display: none;
+}
+@media (max-width: 1279px) {
+  .app.side-collapsed.panel-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 859px) {
+  .only-desktop {
+    display: none;
+  }
+  .app.side-collapsed > .sidebar {
+    display: flex;
+  }
+}
+/* Each region scrolls on its own; nothing scrolls the page. */
+.sidebar,
+.main,
+.context {
+  min-height: 0;
+  overflow: hidden;
+}
+.topbar {
+  gap: var(--space-2);
+}
+
+/* Reading column */
+.thread,
+.workspace .ws-empty {
+  max-width: var(--reading-width);
+}
+.composer-wrap {
+  max-width: calc(var(--reading-width) + 48px);
+}
+
+/* Markdown hierarchy inside answers */
+.out-body .markdown h1,
+.out-body .markdown h2,
+.out-body .markdown h3,
+.out-body .markdown h4 {
+  margin: var(--space-6) 0 var(--space-2);
+  color: var(--text);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.out-body .markdown h1 {
+  font-size: var(--fs-xl);
+}
+.out-body .markdown h2 {
+  font-size: var(--fs-lg);
+}
+.out-body .markdown h3 {
+  font-size: 15px;
+}
+.out-body .markdown h4 {
+  color: var(--text-2);
+  font-size: var(--fs-md);
+}
+.out-body .markdown > :first-child {
+  margin-top: 0;
+}
+.out-body .markdown p + p,
+.out-body .markdown p + ul,
+.out-body .markdown p + ol,
+.out-body .markdown ul + p,
+.out-body .markdown ol + p {
+  margin-top: var(--space-3);
+}
+.out-body .markdown ul,
+.out-body .markdown ol {
+  padding-left: 1.3em;
+}
+.out-body .markdown blockquote {
+  margin: var(--space-3) 0;
+  padding: 2px 0 2px var(--space-3);
+  border-left: 2px solid var(--border-strong);
+  color: var(--muted);
+}
+.out-body .markdown hr {
+  margin: var(--space-5) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.out-body .md-code {
+  margin: var(--space-3) 0;
+  border-radius: var(--radius-lg);
+}
+
+/* Source rows: file type and relevance */
+.file-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 30px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--muted);
+  font: 600 9.5px var(--font-code);
+  letter-spacing: 0.02em;
+}
+.file-badge.tone-py {
+  color: #8cb8e8;
+}
+.file-badge.tone-ts {
+  color: #7fb0f0;
+}
+.file-badge.tone-js {
+  color: #e2c96a;
+}
+.file-badge.tone-css {
+  color: #c49cf0;
+}
+.file-badge.tone-doc {
+  color: var(--text-2);
+}
+.file-badge.tone-cfg {
+  color: #d9a66a;
+}
+.source-num {
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+.source-head {
+  gap: var(--space-2);
+}
+.source-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+}
+.source-meter {
+  width: 22px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-3);
+}
+.source-meter > span {
+  display: block;
+  height: 100%;
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.source.active .source-meter > span {
+  background: var(--accent);
+}
+
+/* Tree: consistent rows, readable truncation */
+.tree-row {
+  gap: 6px;
+  padding-right: var(--space-2);
+  transition: background var(--fast), color var(--fast);
+}
+.tree-chevron {
+  width: 12px;
+}
+
+/* Focus visibility everywhere */
+:where(button, a, summary, input, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+/* Wide content (tables, code) scrolls inside the answer column instead of widening it:
+   grid and flex children default to min-width: auto, which lets them grow to their content. */
+.answer-sections {
+  grid-template-columns: minmax(0, 1fr);
+}
+.turn-out,
+.out-body,
+.ans-sec,
+.ans-sec-body,
+.markdown,
+.md-code {
+  min-width: 0;
+}
+.md-code .code-view,
+.md-code pre {
   overflow-x: auto;
 }
