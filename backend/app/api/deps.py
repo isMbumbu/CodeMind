@@ -49,7 +49,10 @@ def require_user(viewer: Viewer = Depends(get_viewer)) -> Viewer:
     if viewer.plan == "anonymous":
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
-            {"code": "login_required", "message": "Sign in with GitHub to index repositories."},
+            {
+                "code": "login_required",
+                "message": "Sign in with GitHub to index repositories or analyse pull requests.",
+            },
         )
     return viewer
 

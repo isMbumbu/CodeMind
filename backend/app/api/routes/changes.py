@@ -19,7 +19,7 @@ from app.api.change_schemas import (
     RouteChangeOut,
 )
 from app.api.code_schemas import CoveringTestOut, NodeOut
-from app.api.deps import get_viewer, readable_repository
+from app.api.deps import readable_repository, require_user
 from app.api.graph_out import describe, evidence_out, impact_node_out
 from app.auth.service import Viewer
 from app.changes.analysis import ChangeReport
@@ -46,12 +46,13 @@ def analyze_changes(
     repository_id: uuid.UUID,
     request: ChangeRequest,
     db: Session = Depends(get_db),
-    viewer: Viewer = Depends(get_viewer),
+    viewer: Viewer = Depends(require_user),
     github: GitHubClient = Depends(get_github),
     settings: Settings = Depends(get_settings),
 ) -> ChangeReportOut:
     """Analyse a pull request of the repository, or a comparison of two commits, branches or tags,
-    against the repository's indexed snapshot."""
+    against the repository's indexed snapshot. Signed-in users only (when sign-in is on): each
+    analysis spends the server's GitHub rate limit."""
     repo = readable_repository(db, viewer, repository_id)
     if repo.active_snapshot_id is None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"The repository is not ready (status: {repo.status}).")
