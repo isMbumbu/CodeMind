@@ -4858,3 +4858,51 @@ button.cite-chip:hover .cite-file,
 .md-code pre {
   overflow-x: auto;
 }
+
+/* ─── Overview: the codebase map comes first ─── */
+.ov-map-hero {
+  margin-bottom: var(--space-4);
+}
+.ov-map-hero .cmap-canvas {
+  height: clamp(320px, 46vh, 520px);
+  margin: var(--space-3);
+}
+.cmap-group {
+  position: absolute;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.cmap-group-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  height: 20px;
+  padding: 0 6px;
+  overflow: hidden;
+  color: var(--text-2);
+  font: 600 11px var(--font-code);
+  text-align: left;
+  white-space: nowrap;
+}
+.cmap-group-label span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cmap-group-label:hover {
+  color: var(--accent);
+}
+.cmap-group-meta {
+  flex: none;
+  color: var(--subtle);
+  font-weight: 400;
+}
+.cmap-tile {
+  z-index: 1;
+  border-color: var(--bg);
+}
+.cmap-tile:hover {
+  z-index: 2;
+}

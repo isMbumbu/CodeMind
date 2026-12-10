@@ -29,6 +29,14 @@ RATE_LIMIT_ATTEMPTS = 6
 DEFAULT_RETRY_SECONDS = 30.0
 MAX_RETRY_SECONDS = 90.0
 _RETRY_IN = re.compile(r"retry in ([0-9.]+)\s*s", re.IGNORECASE)
+# A daily quota (Gemini free tier: 1,000 embedded texts a day, each input counted) cannot be
+# waited out: its 429 still says "retry in 30s", but every retry fails until the day resets.
+_DAILY_QUOTA = re.compile(r"per\s*day|PerDay", re.IGNORECASE)
+DAILY_QUOTA_MESSAGE = (
+    "The embedding provider's daily quota is used up (Gemini's free tier embeds 1,000 chunks a day)."
+    " It resets daily, at midnight Pacific time for Gemini; until then this repository is searched"
+    " by keyword. Re-index after the reset, or use a key with billing enabled."
+)
 
 
 def retry_delay(exc: Exception) -> float:
@@ -101,6 +109,9 @@ class OpenAIEmbedder:
                     )
                 return self.client.embeddings.create(model=self.model, input=batch)
             except openai.RateLimitError as exc:
+                if _DAILY_QUOTA.search(str(exc)):
+                    logger.warning("Embedding provider's daily quota is used up")
+                    raise EmbeddingError(DAILY_QUOTA_MESSAGE) from exc
                 if attempt == attempts:
                     logger.warning("Embedding quota exceeded (attempt %d of %d)", attempt, attempts)
                     raise EmbeddingError(

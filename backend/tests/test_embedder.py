@@ -172,3 +172,26 @@ def test_questions_do_not_wait_on_rate_limits() -> None:
     with pytest.raises(EmbeddingError):
         embedder.embed(["where is login"], purpose="query")
     assert slept == []
+
+
+def test_a_daily_quota_fails_at_once_with_a_clear_message() -> None:
+    class DailyQuotaAPI(FakeEmbeddingsAPI):
+        calls = 0
+
+        def create(self, *, model: str, input: list[str], **kwargs: Any) -> Any:
+            DailyQuotaAPI.calls += 1
+            response = httpx.Response(429, request=httpx.Request("POST", "http://x"))
+            raise openai.RateLimitError(
+                "Quota exceeded for metric: generativelanguage.googleapis.com/"
+                "embed_content_free_tier_requests, limit: 1000, description: Embed content requests"
+                " per day limit. Please retry in 30.5s.",
+                response=response,
+                body=None,
+            )
+
+    embedder = make_embedder(DailyQuotaAPI())
+    slept: list[float] = []
+    embedder.limiter._sleep = slept.append
+    with pytest.raises(EmbeddingError, match="daily quota"):
+        embedder.embed(["a"])
+    assert DailyQuotaAPI.calls == 1 and slept == []

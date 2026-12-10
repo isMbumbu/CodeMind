@@ -7,6 +7,7 @@ import {
   conventionalEntryPoints,
   formatDuration,
   isTestPath,
+  moduleOf,
   summarizeModules,
   type ModuleSummary,
   type StackCategory,
@@ -322,6 +323,30 @@ export function OverviewView({
       )}
 
       {hasIndex && (
+        <section className="card ov-map ov-map-hero" aria-label="Codebase map">
+          <header className="card-head">
+            <h3>Codebase map</h3>
+            <span className="card-meta">
+              files grouped by module · area is lines of code · colour is language
+            </span>
+          </header>
+          {!loadedFiles ? (
+            <div className="pad">
+              <Skeleton height={380} />
+            </div>
+          ) : (
+            <CodebaseMap
+              files={loadedFiles}
+              colorOf={colorOf}
+              onOpen={onOpenFile}
+              groupOf={moduleOf}
+              onOpenGroup={onOpenModule}
+            />
+          )}
+        </section>
+      )}
+
+      {hasIndex && (
         <div className="ov-grid">
           <div className="ov-main">
             <section className="card ov-modules" aria-label="Modules">
@@ -387,19 +412,6 @@ export function OverviewView({
               )}
             </section>
 
-            <section className="card ov-map" aria-label="Codebase map">
-              <header className="card-head">
-                <h3>Codebase map</h3>
-                <span className="card-meta">each tile is a file sized by lines · click to open</span>
-              </header>
-              {!loadedFiles ? (
-                <div className="pad">
-                  <Skeleton height={260} />
-                </div>
-              ) : (
-                <CodebaseMap files={loadedFiles} colorOf={colorOf} onOpen={onOpenFile} />
-              )}
-            </section>
           </div>
 
           <div className="ov-side">
