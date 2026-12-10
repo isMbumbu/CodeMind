@@ -1,0 +1,104 @@
+{
+ "repository": "pallets/itsdangerous",
+ "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
+ "labelled_by": "Claude (AI assistant), from the source; not yet reviewed by a second person",
+ "labelling_rules": [
+  "Labels were written by reading the source at the pinned commit, before any method was run on the questions.",
+  "A retrieval label is the smallest line range that contains the answer; a question may list several places where the answer is found.",
+  "An excerpt counts as relevant if it overlaps a labelled range in the same file.",
+  "kind=named: the question names a definition in code form; kind=concept: it describes behaviour in words.",
+  "A graph label lists the definitions that call or reference the target directly, outside tests. A call inside an anonymous function or an object-literal method belongs to the nearest named definition around it; module-level code belongs to the file (file:path).",
+  "Held-out set: written on 2026-12-10 before the fusion change it is used to measure, and before any method was run on it."
+ ],
+ "retrieval": [
+  {
+   "id": "h-i01",
+   "kind": "concept",
+   "question": "Why is the base64 padding stripped from encoded values?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/encoding.py",
+     "start": 20,
+     "end": 25
+    }
+   ]
+  },
+  {
+   "id": "h-i02",
+   "kind": "concept",
+   "question": "How does the compact JSON serializer remove whitespace?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/_json.py",
+     "start": 7,
+     "end": 18
+    }
+   ]
+  },
+  {
+   "id": "h-i03",
+   "kind": "concept",
+   "question": "Can I still read the payload of data whose signature failed?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/exc.py",
+     "start": 22,
+     "end": 34
+    },
+    {
+     "path": "src/itsdangerous/serializer.py",
+     "start": 349,
+     "end": 396
+    }
+   ]
+  },
+  {
+   "id": "h-i04",
+   "kind": "named",
+   "question": "What does `Signer.validate` return for a tampered value?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/signer.py",
+     "start": 258,
+     "end": 266
+    }
+   ]
+  },
+  {
+   "id": "h-i05",
+   "kind": "concept",
+   "question": "How do I serialize an object into a file instead of a string?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/serializer.py",
+     "start": 322,
+     "end": 327
+    }
+   ]
+  },
+  {
+   "id": "h-i06",
+   "kind": "concept",
+   "question": "What is the difference between URLSafeSerializer and URLSafeTimedSerializer?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/url_safe.py",
+     "start": 72,
+     "end": 83
+    }
+   ]
+  },
+  {
+   "id": "h-i07",
+   "kind": "concept",
+   "question": "In which timezone are signing times reported?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/timed.py",
+     "start": 35,
+     "end": 43
+    }
+   ]
+  }
+ ]
+}

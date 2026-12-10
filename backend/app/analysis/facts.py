@@ -15,7 +15,8 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 # Bump when an analyzer's output changes, so facts stored for unchanged files are re-extracted.
-ANALYZER_VERSION = "facts-v2"  # v2: decorators on definitions; test-client requests
+# v2: decorators on definitions; test-client requests. v3: super() calls; object-literal methods.
+ANALYZER_VERSION = "facts-v3"
 
 
 @dataclass(frozen=True)

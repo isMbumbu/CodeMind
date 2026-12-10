@@ -179,3 +179,18 @@ def test_code_run_when_a_test_imports_a_module_is_reached() -> None:
         }
     )
     assert untested_with_callers(GraphIndex(graph)) == []
+
+
+def test_a_route_as_target_lists_its_callers_and_the_tests_that_request_it() -> None:
+    graph = analyze(
+        {
+            "api/main.py": "app = FastAPI()\n@app.get('/items')\ndef items():\n    return []\n",
+            "web/client.ts": "export function load() { return fetch('/items') }\n",
+            # Two requests from one test file are one covering test.
+            "tests/test_items.py": "def test_items(client):\n    client.get('/items')\n    client.get('/items')\n",
+        }
+    )
+    result = impact(GraphIndex(graph), "route:GET /items")
+    assert [r.key for r in result.routes] == ["route:GET /items"]
+    assert [c.key for c in result.frontend_callers] == ["sym:web/client.ts#load"]
+    assert [t.test_file for t in result.tests] == ["tests/test_items.py"]

@@ -125,8 +125,9 @@ I have not checked all 24 by hand.
   not visible. The UI says so next to every result, and "possibly unused" says to check before
   deleting.
 - **Graph precision and recall are now measured** on two real repositories (30 targets): 92–100%
-  precision and 90–92% recall. Misses come from inherited methods, `super()` calls and
-  object-literal methods. See [the evaluation](../evaluation/README.md).
+  precision and 90–92% recall. Misses came from inherited methods, `super()` calls and
+  object-literal methods; all three were fixed on day 3 (itsdangerous recall 0.90 → 1.00). See
+  [the evaluation](../evaluation/README.md).
 - **Graphs are not compared across commits yet.** Impact of a diff or pull request needs a graph
   diff between two snapshots. Both graphs are already stored.
 

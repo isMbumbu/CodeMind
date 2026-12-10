@@ -35,11 +35,14 @@ MAX_SIGNATURE = 240
 
 
 def dotted(node: ast.AST) -> str | None:
-    """`a.b.c` for a chain of attribute accesses on a name; None for anything else."""
+    """`a.b.c` for a chain of attribute accesses on a name, and `super.m` for `super().m`;
+    None for anything else."""
     parts: list[str] = []
     while isinstance(node, ast.Attribute):
         parts.append(node.attr)
         node = node.value
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "super" and parts:
+        node = node.func
     if isinstance(node, ast.Name):
         parts.append(node.id)
         return ".".join(reversed(parts))
@@ -222,7 +225,8 @@ class _Extractor(ast.NodeVisitor):
         if orm:
             self.facts.models.append(ModelDecl(qualname, table, node.lineno, orm))
         for base in node.bases:
-            if (name := dotted(base)) is not None:
+            # Generic bases: Serializer[str], Generic[T] -> the class being subscripted.
+            if (name := dotted(base.value if isinstance(base, ast.Subscript) else base)) is not None:
                 self.scope.append((qualname, "class"))
                 self._record(name, base.lineno, "inherit")
                 self.scope.pop()

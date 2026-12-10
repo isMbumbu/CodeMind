@@ -42,7 +42,13 @@ Facts depend only on the file's own text, so they are computed once per file ver
 
 - import paths, using Python packages and tsconfig/jsconfig path aliases;
 - calls, through those imports;
+- method calls on `self`, `this` and `cls`, through the class and then its base classes defined in
+  the repository (depth-first, in declaration order); `super().m` / `super.m` start at the bases;
 - requests, matched to routes by method and URL pattern.
+
+Functions inside a named object literal (`const api = { ask: () => ..., meta() {} }`) are methods
+of that object (`api.ask`), so `api.ask(...)` elsewhere links to the exact function rather than to
+the file. Objects without functions stay data.
 
 The result has typed nodes: `file:`, `sym:path#qualname`, `route:METHOD path`, `ext:` and
 `env:`. Edges are typed, and each carries its evidence (path and line).
@@ -77,7 +83,8 @@ A query result takes the weakest confidence on its path.
 Each query has a definition precise enough to test against a hand-checked answer key
 (`tests/fixtures/farmshop_expected.json`):
 
-- **Impact of a definition or file.**
+- **Impact of a definition, file or route.** For a route, the result is its callers and the
+  tests that request it.
   - *What depends on it:* breadth-first search over incoming calls, references, renders, inherits
     and uses_model (plus imports for a file), up to three steps, excluding test code.
   - *Routes:* routes whose handler is affected.
@@ -129,8 +136,8 @@ Plain words never match. Graph chunks use at most 60% of the excerpt token budge
 - Structural answers are reproducible and cite evidence. The same commit always gives the same
   graph.
 - Static analysis cannot see dynamic dispatch, dependency injection, reflection, string-built
-  imports or framework registration. Untyped method calls resolve only when the name is unique
-  (inferred). The UI states these limits next to the results, and "possibly unused" says to check
+  imports or framework registration. Inherited methods resolve only through base classes defined
+  in the repository. Other untyped method calls resolve only when the name is unique (inferred). The UI states these limits next to the results, and "possibly unused" says to check
   before deleting.
 - Only Python, JavaScript and TypeScript are analysed. Other files still get search and chat.
 - On CodeMind's own index (commit `02fb288`):

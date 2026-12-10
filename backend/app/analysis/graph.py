@@ -202,6 +202,13 @@ class _Linker:
                 if symbol.kind == "method":
                     self.method_index[symbol.name].append((path, symbol.qualname))
         self.seen_edges: set[tuple[str, str, str]] = set()
+        # Base-class expressions per class, as written: (path, class qualname) -> ["Serializer", ...]
+        self.base_exprs: dict[tuple[str, str], list[str]] = defaultdict(list)
+        self._bases: dict[tuple[str, str], list[_Sym]] = {}
+        for path, f in facts.items():
+            for call in f.calls:
+                if call.kind == "inherit" and call.caller:
+                    self.base_exprs[(path, call.caller)].append(call.callee)
 
     def edge(
         self,
@@ -379,14 +386,13 @@ class _Linker:
         """(target, fully resolved). A partial resolution stops at the last definition reached."""
         parts = callee.split(".")
         symbols = self.by_file.get(path, {})
-        if parts[0] in ("self", "this", "cls") and caller:
+        if parts[0] in ("self", "this", "cls", "super") and caller:
             cls = self.enclosing_class(path, caller)
             if cls is None or len(parts) < 2:
                 return None, False
-            qual = f"{cls}.{parts[1]}"
-            if qual in symbols:
-                return _Sym(path, qual), len(parts) == 2
-            return None, False
+            # self.m: the class's own method, else the nearest inherited one; super.m: inherited only.
+            found = self.find_method(path, cls, parts[1], own=parts[0] != "super")
+            return (found, len(parts) == 2) if found else (None, False)
         # Enclosing scopes first: a nested function, a sibling method.
         if caller:
             scope = caller
@@ -418,6 +424,44 @@ class _Linker:
             else:
                 return target, False
         return target, True
+
+    def base_classes(self, path: str, cls: str) -> list[_Sym]:
+        """The class's base classes defined in the repository, in declaration order."""
+        cached = self._bases.get((path, cls))
+        if cached is not None:
+            return cached
+        self._bases[(path, cls)] = []  # set first: a class listed as its own base terminates
+        out = []
+        for expr in self.base_exprs.get((path, cls), []):
+            scope = cls.rpartition(".")[0] or None
+            target, complete = self.resolve(path, scope, expr)
+            if isinstance(target, _Sym) and complete:
+                symbol = self.by_file[target.path].get(target.qualname)
+                if symbol is not None and symbol.kind in ("class", "model"):
+                    out.append(target)
+        self._bases[(path, cls)] = out
+        return out
+
+    def find_method(
+        self,
+        path: str,
+        cls: str,
+        name: str,
+        *,
+        own: bool = True,
+        seen: frozenset[tuple[str, str]] = frozenset(),
+    ) -> _Sym | None:
+        """Method lookup through in-repository base classes, depth first in declaration order (an
+        approximation of Python's MRO that is exact for single inheritance)."""
+        if (path, cls) in seen:
+            return None
+        if own and f"{cls}.{name}" in self.by_file.get(path, {}):
+            return _Sym(path, f"{cls}.{name}")
+        for base in self.base_classes(path, cls):
+            found = self.find_method(base.path, base.qualname, name, seen=seen | {(path, cls)})
+            if found is not None:
+                return found
+        return None
 
     def enclosing_class(self, path: str, qualname: str) -> str | None:
         symbols = self.by_file.get(path, {})
@@ -558,7 +602,7 @@ class _Linker:
             target is None
             and call.kind == "call"
             and len(parts) >= 2
-            and parts[0] not in ("self", "this", "cls")
+            and parts[0] not in ("self", "this", "cls", "super")
         ):
             name = parts[-1]
             matches = self.method_index.get(name, [])

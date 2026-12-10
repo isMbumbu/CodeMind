@@ -31,3 +31,13 @@ def test_without_vector_hits_only_strong_keyword_matches_count() -> None:
     assert [c.path for c in fuse([], [weak, two_words, identifier], top_k=5)] == ["two", "ident"]
     # With vector hits, keyword results only add candidates: a weak one may still be ranked.
     assert "weak" in [c.path for c in fuse([chunk("a", 0.5)], [weak], top_k=5)]
+
+
+def test_each_methods_first_result_keeps_a_place() -> None:
+    shared = [chunk(f"s{i}", 0.5) for i in range(3)]
+    semantic = [chunk("vec-top", 0.9), *shared]
+    keyword = [chunk("kw-top", terms=("a", "b")), *[chunk(f"s{i}", terms=("a",)) for i in range(3)]]
+    fused = fuse(semantic, keyword, top_k=3)
+    # Without protection the three shared chunks (found by both) would fill all three places.
+    assert {"vec-top", "kw-top"} <= {c.path for c in fused}
+    assert len(fused) == 3

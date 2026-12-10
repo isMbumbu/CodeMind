@@ -134,8 +134,9 @@ def _evidence(edge: Edge) -> Evidence:
 
 
 def impact(index: GraphIndex, target: str, max_depth: int = MAX_IMPACT_DEPTH) -> Impact:
-    """What depends on `target` (a file or a definition), what reaches it from outside, and which
-    tests exercise it. Dependents found through test files are reported as tests, not dependents."""
+    """What depends on `target` (a file, a definition or a route), what reaches it from outside, and
+    which tests exercise it. Dependents found through test files are reported as tests, not
+    dependents. For a route, its callers and the tests that request it are the result."""
     graph = index.graph
     if target.startswith("file:"):
         seeds = [target, *index.file_symbols.get(target[5:], [])]
@@ -182,6 +183,13 @@ def impact(index: GraphIndex, target: str, max_depth: int = MAX_IMPACT_DEPTH) ->
                     key,
                     _evidence(edge),
                 )
+    # A route as the target: its own callers and the tests that request it are what changing it
+    # (its path, method or contract) affects.
+    if target in graph.routes and target not in routes:
+        declared = graph.routes[target]
+        routes[target] = ImpactNode(
+            target, 0, "confirmed", target, Evidence(declared.file, declared.line, "route")
+        )
     result.routes = sorted(routes.values(), key=lambda n: n.key)
     callers: dict[str, ImpactNode] = {}
     for route_key, route in routes.items():
@@ -209,7 +217,15 @@ def impact(index: GraphIndex, target: str, max_depth: int = MAX_IMPACT_DEPTH) ->
             if edge.kind == "tests":
                 covered.add(key)
                 result.tests.append(CoveringTest(edge.source[5:], key, key in seed_set, _evidence(edge)))
-    result.tests.sort(key=lambda t: (not t.direct, t.test_file, t.covers))
+    # One row per test file and what it covers: a test that calls it several times is still one test.
+    # Sorted first so a direct or confirmed link is the one kept.
+    result.tests.sort(
+        key=lambda t: (not t.direct, t.test_file, t.covers, t.confidence != "confirmed", t.evidence.line)
+    )
+    unique: dict[tuple[str, str], CoveringTest] = {}
+    for test in result.tests:
+        unique.setdefault((test.test_file, test.covers), test)
+    result.tests = list(unique.values())
     reached = reached_by_tests(index)
     result.untested_dependents = sorted(
         n.key

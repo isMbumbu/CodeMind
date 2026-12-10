@@ -7,6 +7,78 @@ These numbers come from small, hand-labelled sets: 37 retrieval questions and 30
 across two repositories. One question moves a repository's hit rate by 5–6 points. Read
 differences of that size as ties.
 
+## Update (day 3): held-out questions, fusion fix, graph fixes
+
+After the first run, three fixes followed. The method for the first one was set in advance:
+
+1. **New questions first.** 22 held-out questions (15 CodeMind, 7 itsdangerous) on code the
+   first set did not cover were labelled and committed (`938ad36`) before the fusion change.
+2. **One variant, fixed in advance.** Each method's top result keeps a place in the fused list.
+   No other variant was tried.
+3. **Graph fixes.** Inherited methods, `super()` calls, Python generic bases, and functions inside
+   object literals. These came from the first set's misses, so re-measuring those targets
+   confirms the fixes; it is not a fresh measurement.
+
+### Held-out questions, final code
+
+Results files: `results/2026-12-10-*-heldout.json`, with the plain-RRF baseline in
+`*-plain-rrf.json`.
+
+| Set | Random | Keyword | Semantic | Hybrid | Hybrid+graph |
+|---|---|---|---|---|---|
+| CodeMind, 15 questions: found | 5% | 10/15 | 11/15 | **12/15** | **12/15** |
+| CodeMind: MRR@8 | | 0.47 | 0.47 | **0.58** | **0.58** |
+| itsdangerous, 7 questions: found | 16% | 7/7 | 7/7 | 7/7 | 7/7 |
+| itsdangerous: MRR@8 | | **0.82** | 0.55 | 0.76 | **0.86** |
+
+- **On new CodeMind questions, hybrid beats both single methods.** It found 12 of 15, against 10
+  for keyword and 11 for vectors. On concept questions specifically it found 0.75, against 0.58
+  for keyword and 0.67 for vectors. This reverses the first set's impression that keyword alone
+  was as good. With 15 questions it is still a small margin, but it is now consistent with
+  hybrid being the default.
+- **The fusion change made no difference on the held-out questions:** identical results on all
+  22. The situation it targets (one method's first result pushed out) did not occur in them.
+- **On the original set,** the fix recovers exactly the two documented failures (c03, c06) and
+  loses nothing: CodeMind hybrid goes from 18/20 to 20/20. That set revealed the problem, so this
+  only confirms the mechanism.
+- **Decision:** keep the fix. It removes a documented failure and hurt none of 59 questions. It
+  is *not* claimed to improve accuracy in general.
+
+Remaining held-out misses:
+
+| Question | Missed by | Why |
+|---|---|---|
+| h-c06 "Which directories and files are never indexed?" | all | Vocabulary gap: the answer is the `SKIP_DIRS` / `SKIP_FILENAMES` lists. |
+| h-c12 "Which job states count as still running?" | all | Vocabulary gap: the answer is `JobStatus.is_active`. |
+| h-c15 "How are suggested starter questions chosen…" | semantic, hybrid | Keyword ranked it 4th; fusion dropped it. Only first results are protected. |
+
+### Graph, after the fixes
+
+| Repository | Before | After |
+|---|---|---|
+| itsdangerous (10 targets) | precision 1.00, recall 0.90 | precision 1.00, recall **1.00** (20/20) |
+| CodeMind (20 targets) | 0.92 / 0.92 | 0.92 / 0.92 |
+
+- CodeMind's two remaining differences are the labelling-rule disagreement described below. The
+  analyzer now names the caller `AnswerBody.components.a`; the labels say `AnswerBody`.
+- The object-literal fix shows up in Change Impact rather than in these targets. `request` in
+  `frontend/lib/api.ts` now lists the 9 `api.*` methods that call it, then their callers, instead
+  of 23 files that import `api.ts`.
+
+### Across all 59 retrieval questions (final code)
+
+| Method | Found |
+|---|---|
+| keyword | 53/59 |
+| semantic | 49/59 |
+| hybrid | 54/59 |
+| hybrid+graph | 54/59 |
+
+Across the 13 questions that name a definition, hybrid+graph ranked a relevant excerpt first in
+all 13, against 6 of 13 for hybrid alone.
+
+The rest of this document is the first run, kept as it was.
+
 ## What is measured
 
 **Retrieval.** For each question, each method returns what chat would send to the model: at most
@@ -116,6 +188,8 @@ Graph misses and extras:
 | CodeMind `findSupportingCitation`, `refFromHref` | 2 missed, 2 extra | Called inside the `a()` method of an object literal in `AnswerBody`. The analyzer reports `AnswerBody.a` (a nested definition); the labels, written beforehand, say `AnswerBody`. Arguably a labelling-rule disagreement, but it is counted as an error because that is what the rules said. |
 
 ## Next steps these results point to
+
+*Status after day 3: the first two are done (see the update at the top); the last two remain.*
 
 - **Keep a strong single-method hit.** Give each method's top result a guaranteed place in the
   fused list, or use weighted fusion. This would have kept c03 and c06, but any change must be

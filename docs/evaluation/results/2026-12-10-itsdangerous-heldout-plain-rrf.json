@@ -1,0 +1,387 @@
+{
+  "repository": "pallets/itsdangerous",
+  "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
+  "k": 8,
+  "chunks_in_snapshot": 67,
+  "embedding_model": "nomic-embed-text",
+  "min_relevance_score": 0.25,
+  "answer_context_tokens": 4500,
+  "questions": 7,
+  "summary": {
+    "all": {
+      "questions": 7,
+      "random_hit": 0.16350614559569784,
+      "keyword.hit": 1.0,
+      "keyword.recall": 1.0,
+      "keyword.mrr": 0.8214285714285714,
+      "semantic.hit": 1.0,
+      "semantic.recall": 1.0,
+      "semantic.mrr": 0.5476190476190477,
+      "hybrid.hit": 1.0,
+      "hybrid.recall": 1.0,
+      "hybrid.mrr": 0.7619047619047619,
+      "hybrid+graph.hit": 1.0,
+      "hybrid+graph.recall": 1.0,
+      "hybrid+graph.mrr": 0.8571428571428571
+    },
+    "concept": {
+      "questions": 6,
+      "random_hit": 0.17085667234920968,
+      "keyword.hit": 1.0,
+      "keyword.recall": 1.0,
+      "keyword.mrr": 0.9166666666666666,
+      "semantic.hit": 1.0,
+      "semantic.recall": 1.0,
+      "semantic.mrr": 0.5972222222222222,
+      "hybrid.hit": 1.0,
+      "hybrid.recall": 1.0,
+      "hybrid.mrr": 0.8333333333333334,
+      "hybrid+graph.hit": 1.0,
+      "hybrid+graph.recall": 1.0,
+      "hybrid+graph.mrr": 0.8333333333333334
+    },
+    "named": {
+      "questions": 1,
+      "random_hit": 0.11940298507462688,
+      "keyword.hit": 1.0,
+      "keyword.recall": 1.0,
+      "keyword.mrr": 0.25,
+      "semantic.hit": 1.0,
+      "semantic.recall": 1.0,
+      "semantic.mrr": 0.25,
+      "hybrid.hit": 1.0,
+      "hybrid.recall": 1.0,
+      "hybrid.mrr": 0.3333333333333333,
+      "hybrid+graph.hit": 1.0,
+      "hybrid+graph.recall": 1.0,
+      "hybrid+graph.mrr": 1.0
+    }
+  },
+  "graph": {
+    "targets": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "true_positives": 0,
+    "predicted": 0,
+    "expected": 0,
+    "rows": []
+  },
+  "rows": [
+    {
+      "id": "h-i01",
+      "kind": "concept",
+      "random_hit": 0.11940298507462688,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/encoding.py:1-54",
+          "src/itsdangerous/url_safe.py:1-80",
+          "tests/test_itsdangerous/test_encoding.py:1-37"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "docs/encoding.rst:1-8",
+          "src/itsdangerous/encoding.py:1-54",
+          "tests/test_itsdangerous/test_encoding.py:1-37"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/encoding.py:1-54",
+          "docs/encoding.rst:1-8",
+          "tests/test_itsdangerous/test_encoding.py:1-37"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/encoding.py:1-54",
+          "docs/encoding.rst:1-8",
+          "tests/test_itsdangerous/test_encoding.py:1-37"
+        ]
+      }
+    },
+    {
+      "id": "h-i02",
+      "kind": "concept",
+      "random_hit": 0.11940298507462688,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/_json.py:1-18",
+          "src/itsdangerous/url_safe.py:1-80",
+          "CHANGES.rst:71-150"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "src/itsdangerous/url_safe.py:1-80",
+          "src/itsdangerous/_json.py:1-18",
+          "docs/serializer.rst:1-80"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "src/itsdangerous/url_safe.py:1-80",
+          "src/itsdangerous/_json.py:1-18",
+          "docs/serializer.rst:1-80"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "src/itsdangerous/url_safe.py:1-80",
+          "src/itsdangerous/_json.py:1-18",
+          "docs/serializer.rst:1-80"
+        ]
+      }
+    },
+    {
+      "id": "h-i03",
+      "kind": "concept",
+      "random_hit": 0.3213860766099572,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/exc.py:1-80",
+          "docs/serializer.rst:71-112",
+          "src/itsdangerous/serializer.py:351-404"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.25,
+        "top": [
+          "src/itsdangerous/timed.py:211-228",
+          "docs/serializer.rst:71-112",
+          "src/itsdangerous/exc.py:71-106"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "docs/serializer.rst:71-112",
+          "src/itsdangerous/exc.py:1-80",
+          "src/itsdangerous/serializer.py:351-404"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "docs/serializer.rst:71-112",
+          "src/itsdangerous/exc.py:1-80",
+          "src/itsdangerous/serializer.py:351-404"
+        ]
+      }
+    },
+    {
+      "id": "h-i04",
+      "kind": "named",
+      "random_hit": 0.11940298507462688,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.25,
+        "top": [
+          "tests/test_itsdangerous/test_signer.py:1-80",
+          "src/itsdangerous/timed.py:141-220",
+          "docs/serializer.rst:1-80"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.25,
+        "top": [
+          "docs/serializer.rst:71-112",
+          "docs/signer.rst:1-49",
+          "tests/test_itsdangerous/test_signer.py:1-80"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.3333333333333333,
+        "top": [
+          "tests/test_itsdangerous/test_signer.py:1-80",
+          "docs/signer.rst:1-49",
+          "src/itsdangerous/signer.py:211-266"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/signer.py:211-266",
+          "src/itsdangerous/timed.py:141-220",
+          "tests/test_itsdangerous/test_signer.py:1-80"
+        ]
+      }
+    },
+    {
+      "id": "h-i05",
+      "kind": "concept",
+      "random_hit": 0.11940298507462688,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/serializer.py:281-360",
+          "docs/serializer.rst:1-80",
+          "src/itsdangerous/serializer.py:1-80"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.3333333333333333,
+        "top": [
+          "src/itsdangerous/serializer.py:211-290",
+          "docs/serializer.rst:1-80",
+          "src/itsdangerous/serializer.py:281-360"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/serializer.py:281-360",
+          "docs/serializer.rst:1-80",
+          "src/itsdangerous/serializer.py:211-290"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/serializer.py:281-360",
+          "docs/serializer.rst:1-80",
+          "src/itsdangerous/serializer.py:211-290"
+        ]
+      }
+    },
+    {
+      "id": "h-i06",
+      "kind": "concept",
+      "random_hit": 0.22614201718679328,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "tests/test_itsdangerous/test_url_safe.py:1-24",
+          "src/itsdangerous/url_safe.py:71-83",
+          "src/itsdangerous/__init__.py:1-17"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/url_safe.py:71-83",
+          "docs/url_safe.rst:1-21",
+          "tests/test_itsdangerous/test_url_safe.py:1-24"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/url_safe.py:71-83",
+          "tests/test_itsdangerous/test_url_safe.py:1-24",
+          "docs/url_safe.rst:1-21"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/url_safe.py:1-80",
+          "src/itsdangerous/url_safe.py:71-83",
+          "tests/test_itsdangerous/test_url_safe.py:1-24"
+        ]
+      }
+    },
+    {
+      "id": "h-i07",
+      "kind": "concept",
+      "random_hit": 0.11940298507462688,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/timed.py:1-80",
+          "tests/test_itsdangerous/test_timed.py:1-80",
+          "src/itsdangerous/exc.py:1-80"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/timed.py:1-80",
+          "src/itsdangerous/timed.py:71-150",
+          "docs/timed.rst:1-28"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/timed.py:1-80",
+          "src/itsdangerous/timed.py:71-150",
+          "tests/test_itsdangerous/test_timed.py:1-80"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "src/itsdangerous/timed.py:1-80",
+          "src/itsdangerous/timed.py:71-150",
+          "tests/test_itsdangerous/test_timed.py:1-80"
+        ]
+      }
+    }
+  ],
+  "seconds": 2.2
+}

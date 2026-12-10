@@ -160,12 +160,35 @@ def _next_route_path(path: str) -> str | None:
     return "/" + "/".join(segments)
 
 
+def _object_literal(value: Node) -> Node | None:
+    """The object literal a declaration assigns, also through `as const` and `satisfies T`."""
+    while value.type in ("as_expression", "satisfies_expression", "parenthesized_expression"):
+        if not value.named_children:
+            return None
+        value = value.named_children[0]
+    return value if value.type == "object" else None
+
+
+def _has_functions(obj: Node) -> bool:
+    for child in obj.named_children:
+        if child.type == "method_definition":
+            return True
+        if child.type == "pair":
+            value = child.child_by_field_name("value")
+            if value is not None and value.type in FUNCTION_NODES:
+                return True
+    return False
+
+
 class _Extractor:
     def __init__(self, facts: FileFacts, source: bytes) -> None:
         self.facts = facts
         self.source = source
         self.scope: list[str] = []
         self.named: dict[int, tuple[str, str]] = {}  # function node id -> (qualname, display name)
+        self.named_objects: set[int] = (
+            set()
+        )  # object literals assigned to a name: their functions are methods
         self.module_names: set[str] = set()
         self.exported: set[str] = set()
         self.axios: set[str] = set()
@@ -387,11 +410,39 @@ class _Extractor:
                 qualname = self._symbol(name, "function", function, _signature(name, function), exported)
                 # Span the whole declaration (`export const f = ...`) for citations.
                 self.named[function.id] = (qualname, name)
+            # const api = { get: (id) => ..., save() {...} }: the object is a namespace of functions.
+            obj = _object_literal(value)
+            if obj is not None and _has_functions(obj):
+                name = _text(name_node)
+                exported = self._exported(node.parent, name) if node.parent is not None else False
+                qualname = self._symbol(name, "variable", node, f"const {name} = {{...}}", exported)
+                self.named[obj.id] = (qualname, name)
+                self.named_objects.add(obj.id)
         if value is not None:
             if value.type == "identifier" and _text(value) in self.module_names:
                 self._record(_text(value), _line(value), "reference")
             else:
                 self.walk(value)
+        return True
+
+    def _on_pair(self, node: Node) -> bool:
+        """`key: () => ...` in a named object literal defines the method `object.key`."""
+        key = node.child_by_field_name("key")
+        value = node.child_by_field_name("value")
+        parent = node.parent
+        if (
+            parent is not None
+            and parent.id in self.named_objects
+            and key is not None
+            and key.type in ("property_identifier", "string", "identifier")
+            and value is not None
+            and value.type in FUNCTION_NODES
+        ):
+            name = _text(key).strip("\"'")
+            qualname = self._symbol(name, "method", node, _signature(name, value))
+            self.named[value.id] = (qualname, name)
+        if value is not None:
+            self.walk(value)
         return True
 
     def _on_call_expression(self, node: Node) -> bool:
