@@ -28,14 +28,16 @@ paths, line ranges, and GitHub permalinks.
   answer is then written from those excerpts. When nothing relevant is found, CodeMind says so
   without calling the model. Citations link to the exact lines on GitHub. See
   [ADR 0008](docs/decisions/0008-hybrid-retrieval-and-evaluation.md).
-- **Measured, not claimed.** A labelled evaluation (37 retrieval questions and 30 graph targets on
-  two pinned repositories) measures each search method and the code graph. On it:
-  - hybrid search found more answers than vector-only search, and ranked them higher;
-  - keyword-only search found 1–2 more answers than hybrid;
-  - naming a definition put a relevant excerpt first in all 9 such questions;
-  - the graph's caller lists had 92–100% precision.
+- **Measured, not claimed.** A labelled evaluation (59 retrieval questions, 22 of them held out
+  and labelled before the change they measured, and 30 graph targets on two pinned repositories)
+  measures each search method and the code graph. On it:
+  - hybrid search found the most answers: 54 of 59, against 53 for keyword and 49 for vectors.
+    On new CodeMind questions it beat both single methods (12/15, against 10 and 11).
+  - naming a definition put a relevant excerpt first in all 13 such questions, against 6 of 13
+    without the graph;
+  - the graph's caller lists had 92–100% precision and 92–100% recall.
 
-  The sets are small; [results, failures and caveats](docs/evaluation/README.md).
+  The sets are small and labelled by one author; [results, failures and caveats](docs/evaluation/README.md).
 - **Code intelligence from static analysis.** Python (`ast`) and JavaScript/TypeScript
   (Tree-sitter) files are parsed into definitions, imports, calls, renders, routes, HTTP requests,
   models and environment reads. These are linked into a graph per indexed commit, with frontend
@@ -229,14 +231,16 @@ See [ADR 0006](docs/decisions/0006-identity-and-quotas.md).
 ## Known limitations
 
 - Public GitHub repositories only (private repositories arrive with the GitHub App).
-- Chunks are line windows rather than functions or classes. Plain reciprocal rank fusion can drop
-  a result that only one method ranked first; this happened on 2 of 37 evaluation questions.
+- Chunks are line windows rather than functions or classes. Fusion keeps each method's first
+  result, but can still drop a lower-ranked result that only one method found. Questions worded
+  unlike the code (for example "never indexed" for a `SKIP_DIRS` list) are missed by every method.
 - Citations list every chunk that was retrieved. The answer's inline references are not yet
   verified against them.
 - The evaluation measures retrieval and the graph, not answers. Answer quality (citation validity,
   refusals) is not measured yet. The labelled sets are small and were labelled by one author.
 - Static analysis does not see dynamic dispatch, dependency injection, reflection or code that
-  frameworks call by registration. Method calls on values of unknown type are linked only when the
+  frameworks call by registration. Inherited methods are resolved only through base classes
+  defined in the repository. Method calls on values of unknown type are linked only when the
   method name is unique in the repository (marked inferred). Only Python, JavaScript and
   TypeScript are analysed. The analyzer is tested against a hand-checked answer key for one
   fixture repository; its precision on other repositories has not been measured.

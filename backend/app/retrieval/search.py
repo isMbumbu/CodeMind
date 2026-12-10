@@ -106,8 +106,9 @@ def retrieve(
 
 
 def fuse(semantic: list[RetrievedChunk], keyword: list[RetrievedChunk], top_k: int) -> list[RetrievedChunk]:
-    """Reciprocal rank fusion of the two ranked lists. A chunk keeps its cosine score from vector
-    search (None if only keywords found it) and its matched terms from keyword search.
+    """Reciprocal rank fusion of the two ranked lists, keeping each method's top result. A chunk
+    keeps its cosine score from vector search (None if only keywords found it) and its matched
+    terms from keyword search.
 
     When vector search found nothing above the relevance threshold, keyword hits count only if
     they match an identifier written as code or at least two different words: otherwise a
@@ -129,7 +130,21 @@ def fuse(semantic: list[RetrievedChunk], keyword: list[RetrievedChunk], top_k: i
                 )
     semantic_rank = {c.chunk_id: i for i, c in enumerate(semantic)}
     order = sorted(scores, key=lambda cid: (-scores[cid], semantic_rank.get(cid, len(semantic))))
-    return [chunks[cid] for cid in order[:top_k]]
+    chosen = order[:top_k]
+    # Plain RRF lets chunks both methods ranked moderately outscore one method's first result
+    # (2/(60+r) > 1/61). A method's best match is strong evidence, so it always keeps a place:
+    # it replaces the lowest-ranked fused result that is not itself a protected top result.
+    protected = [ranked[0].chunk_id for ranked in (semantic, keyword) if ranked]
+    for cid in protected:
+        if cid in chosen:
+            continue
+        replaceable = [i for i in range(len(chosen) - 1, -1, -1) if chosen[i] not in protected]
+        if len(chosen) < top_k:
+            chosen.append(cid)
+        elif replaceable:
+            chosen[replaceable[0]] = cid
+    chosen.sort(key=order.index)
+    return [chunks[cid] for cid in chosen]
 
 
 def _strong(chunk: RetrievedChunk) -> bool:

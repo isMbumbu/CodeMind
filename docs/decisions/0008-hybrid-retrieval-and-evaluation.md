@@ -54,3 +54,19 @@ Full tables, per-question failures and caveats are in
   index that is cached per snapshot.
 - The labelled sets are small (37 questions and 30 graph targets) and labelled by one author. The
   numbers support the direction of these decisions, not small differences between methods.
+
+## Amendment (day 3): keep each method's first result
+
+The evaluation showed plain RRF dropping a result that one method had ranked first: a chunk
+found by both methods at moderate ranks scores 2/(60+r), which beats 1/61.
+
+- **Change:** each method's top result now keeps a place, replacing the lowest-ranked fused
+  result.
+- **Measurement:** 22 held-out questions were labelled and committed before the change, and this
+  was the only variant measured.
+  - It changed none of the 22 held-out results.
+  - It recovered the two original failures without losing anything elsewhere.
+- **Decision:** kept, as a fix for a documented failure rather than a general accuracy gain.
+- **Held-out results:** hybrid found 12 of 15 new CodeMind questions, against 10 for keyword and
+  11 for vectors, which supports hybrid as the default.
+
