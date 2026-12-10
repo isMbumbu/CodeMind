@@ -1,0 +1,97 @@
+{
+  "_about": "Hand-written ground truth for tests/fixtures/farmshop. Written from reading the fixture, before the analyzers existed. Edges are [source, target]; nodes are file:<path>, sym:<path>#<qualname>, route:<METHOD> <path>, ext:<package>, env:<NAME>.",
+  "_review": "unused and untested_with_callers first listed only the planted cases (unused_helper, quote). The queries found more; each was checked by reading the fixture and added: nothing refers to getFarmer or cancelFarmer, and the other four are called by code that no test reaches. Definitions: unused = a top-level function, class or model nothing refers to, excluding route handlers, entry-point files and tests; untested_with_callers = a function or method that non-test code calls and no test reaches through confirmed calls.",
+  "symbols": {
+    "backend/app/api/farmers.py": ["FarmerIn", "register_farmer", "get_farmer"],
+    "backend/app/services/registration.py": ["register"],
+    "backend/app/db/repository.py": ["create_farmer", "get_farmer"],
+    "backend/app/db/models.py": ["Base", "Cooperative", "Farmer"],
+    "backend/app/utils/phone.py": ["normalize_phone", "unused_helper"],
+    "frontend/src/api/farmers.ts": ["FarmerInput", "registerFarmer", "getFarmer", "cancelFarmer"],
+    "frontend/src/components/RegisterForm.tsx": ["RegisterForm", "RegisterForm.onSubmit"]
+  },
+  "models": {
+    "backend/app/db/models.py#Farmer": "farmers",
+    "backend/app/db/models.py#Cooperative": "cooperatives"
+  },
+  "routes": {
+    "POST /api/farmers": "backend/app/api/farmers.py#register_farmer",
+    "GET /api/farmers/{farmer_id}": "backend/app/api/farmers.py#get_farmer",
+    "GET /api/orders/quote": "backend/app/api/orders.py#order_quote",
+    "GET /health": "backend/app/main.py#health"
+  },
+  "confirmed_edges": {
+    "imports": [
+      ["file:backend/app/services/registration.py", "file:backend/app/db/repository.py"],
+      ["file:backend/app/services/pricing.py", "file:backend/app/services/discounts.py"],
+      ["file:backend/app/services/discounts.py", "file:backend/app/services/pricing.py"],
+      ["file:frontend/src/components/RegisterForm.tsx", "file:frontend/src/api/farmers.ts"],
+      ["file:frontend/src/main.tsx", "file:frontend/src/App.tsx"]
+    ],
+    "calls": [
+      ["sym:backend/app/api/farmers.py#register_farmer", "sym:backend/app/services/registration.py#register"],
+      ["sym:backend/app/api/farmers.py#register_farmer", "sym:backend/app/utils/formatting.py#title_case"],
+      ["sym:backend/app/api/farmers.py#get_farmer", "sym:backend/app/db/repository.py#get_farmer"],
+      ["sym:backend/app/services/registration.py#register", "sym:backend/app/utils/phone.py#normalize_phone"],
+      ["sym:backend/app/services/registration.py#register", "sym:backend/app/db/repository.py#create_farmer"],
+      ["sym:backend/app/services/registration.py#register", "sym:backend/app/integrations/sms.py#send_welcome_sms"],
+      ["sym:backend/app/services/pricing.py#quote", "sym:backend/app/services/discounts.py#discount_for"],
+      ["sym:backend/app/services/discounts.py#discount_for", "sym:backend/app/services/pricing.py#base_price"],
+      ["sym:backend/app/db/repository.py#create_farmer", "sym:backend/app/db/models.py#Farmer"],
+      ["sym:frontend/src/components/RegisterForm.tsx#RegisterForm.onSubmit", "sym:frontend/src/api/farmers.ts#registerFarmer"]
+    ],
+    "renders": [
+      ["sym:frontend/src/App.tsx#App", "sym:frontend/src/components/RegisterForm.tsx#RegisterForm"]
+    ],
+    "uses_model": [
+      ["sym:backend/app/db/repository.py#get_farmer", "sym:backend/app/db/models.py#Farmer"]
+    ],
+    "handles": [
+      ["route:POST /api/farmers", "sym:backend/app/api/farmers.py#register_farmer"]
+    ],
+    "model_relation": [
+      ["sym:backend/app/db/models.py#Farmer", "sym:backend/app/db/models.py#Cooperative"],
+      ["sym:backend/app/db/models.py#Cooperative", "sym:backend/app/db/models.py#Farmer"]
+    ],
+    "external_call": [
+      ["sym:backend/app/integrations/sms.py#send_welcome_sms", "ext:httpx"]
+    ],
+    "reads_env": [
+      ["sym:backend/app/integrations/sms.py#send_welcome_sms", "env:SMS_API_KEY"],
+      ["file:backend/app/db/session.py", "env:DATABASE_URL"]
+    ],
+    "tests": [
+      ["file:backend/tests/test_registration.py", "sym:backend/app/services/registration.py#register"],
+      ["file:backend/tests/test_phone.py", "sym:backend/app/utils/phone.py#normalize_phone"]
+    ]
+  },
+  "inferred_edges": {
+    "http_request": [
+      ["sym:frontend/src/api/farmers.ts#registerFarmer", "route:POST /api/farmers"],
+      ["sym:frontend/src/api/farmers.ts#getFarmer", "route:GET /api/farmers/{farmer_id}"]
+    ]
+  },
+  "unmatched_http_requests": [["sym:frontend/src/api/farmers.ts#cancelFarmer", "DELETE /api/farmers/{}"]],
+  "cycles": [["file:backend/app/services/discounts.py", "file:backend/app/services/pricing.py"]],
+  "unused": [
+    "sym:backend/app/utils/phone.py#unused_helper",
+    "sym:frontend/src/api/farmers.ts#cancelFarmer",
+    "sym:frontend/src/api/farmers.ts#getFarmer"
+  ],
+  "untested_with_callers": [
+    "sym:backend/app/db/repository.py#get_farmer",
+    "sym:backend/app/services/discounts.py#discount_for",
+    "sym:backend/app/services/pricing.py#base_price",
+    "sym:backend/app/services/pricing.py#quote",
+    "sym:frontend/src/api/farmers.ts#registerFarmer"
+  ],
+  "entry_points": ["backend/app/main.py", "frontend/src/main.tsx"],
+  "impact": {
+    "target": "sym:backend/app/utils/phone.py#normalize_phone",
+    "direct": ["sym:backend/app/services/registration.py#register"],
+    "indirect": ["sym:backend/app/api/farmers.py#register_farmer"],
+    "routes": ["route:POST /api/farmers"],
+    "frontend_callers": ["sym:frontend/src/api/farmers.ts#registerFarmer"],
+    "tests": ["file:backend/tests/test_phone.py", "file:backend/tests/test_registration.py"]
+  }
+}

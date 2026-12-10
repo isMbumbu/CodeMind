@@ -1,0 +1,336 @@
+{
+ "repository": "pallets/itsdangerous",
+ "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
+ "labelled_by": "Claude (AI assistant), from the source; not yet reviewed by a second person",
+ "labelling_rules": [
+  "Labels were written by reading the source at the pinned commit, before any method was run on the questions.",
+  "A retrieval label is the smallest line range that contains the answer; a question may list several places where the answer is found.",
+  "An excerpt counts as relevant if it overlaps a labelled range in the same file.",
+  "kind=named: the question names a definition in code form; kind=concept: it describes behaviour in words.",
+  "A graph label lists the definitions that call or reference the target directly, outside tests. A call inside an anonymous function or an object-literal method belongs to the nearest named definition around it; module-level code belongs to the file (file:path)."
+ ],
+ "retrieval": [
+  {
+   "id": "i01",
+   "kind": "concept",
+   "question": "How is the signing key derived from the secret key and the salt?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/signer.py",
+     "start": 182,
+     "end": 213
+    }
+   ]
+  },
+  {
+   "id": "i02",
+   "kind": "concept",
+   "question": "Are signatures compared in constant time to prevent timing attacks?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/signer.py",
+     "start": 24,
+     "end": 28
+    }
+   ]
+  },
+  {
+   "id": "i03",
+   "kind": "concept",
+   "question": "What happens when a timestamped signature is older than the allowed age?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/timed.py",
+     "start": 137,
+     "end": 150
+    },
+    {
+     "path": "src/itsdangerous/exc.py",
+     "start": 60,
+     "end": 64
+    }
+   ]
+  },
+  {
+   "id": "i04",
+   "kind": "concept",
+   "question": "How does key rotation work when verifying a signature?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/signer.py",
+     "start": 227,
+     "end": 242
+    },
+    {
+     "path": "docs/concepts.rst",
+     "start": 101,
+     "end": 136
+    }
+   ]
+  },
+  {
+   "id": "i05",
+   "kind": "concept",
+   "question": "When is the URL-safe payload compressed?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/url_safe.py",
+     "start": 55,
+     "end": 70
+    }
+   ]
+  },
+  {
+   "id": "i06",
+   "kind": "concept",
+   "question": "How is missing base64 padding handled when decoding?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/encoding.py",
+     "start": 28,
+     "end": 38
+    }
+   ]
+  },
+  {
+   "id": "i07",
+   "kind": "named",
+   "question": "What does `loads_unsafe` return when the signature does not match?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/serializer.py",
+     "start": 349,
+     "end": 396
+    }
+   ]
+  },
+  {
+   "id": "i08",
+   "kind": "concept",
+   "question": "Which error is raised if the signed data cannot be deserialized?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/serializer.py",
+     "start": 243,
+     "end": 269
+    },
+    {
+     "path": "src/itsdangerous/exc.py",
+     "start": 92,
+     "end": 106
+    }
+   ]
+  },
+  {
+   "id": "i09",
+   "kind": "concept",
+   "question": "How are older signers tried when loading signed data?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/serializer.py",
+     "start": 287,
+     "end": 307
+    }
+   ]
+  },
+  {
+   "id": "i10",
+   "kind": "concept",
+   "question": "What separates the value from its signature, and which separators are refused?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/signer.py",
+     "start": 129,
+     "end": 152
+    }
+   ]
+  },
+  {
+   "id": "i11",
+   "kind": "named",
+   "question": "How does `TimestampSigner.get_timestamp` get the current time?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/timed.py",
+     "start": 29,
+     "end": 33
+    }
+   ]
+  },
+  {
+   "id": "i12",
+   "kind": "concept",
+   "question": "Which hash function is used by default for signatures?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/signer.py",
+     "start": 40,
+     "end": 46
+    },
+    {
+     "path": "src/itsdangerous/signer.py",
+     "start": 120,
+     "end": 121
+    },
+    {
+     "path": "docs/concepts.rst",
+     "start": 137,
+     "end": 154
+    }
+   ]
+  },
+  {
+   "id": "i13",
+   "kind": "named",
+   "question": "What does `want_bytes` do?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/encoding.py",
+     "start": 11,
+     "end": 17
+    }
+   ]
+  },
+  {
+   "id": "i14",
+   "kind": "named",
+   "question": "When is `SignatureExpired` raised?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/exc.py",
+     "start": 60,
+     "end": 64
+    },
+    {
+     "path": "src/itsdangerous/timed.py",
+     "start": 137,
+     "end": 155
+    }
+   ]
+  },
+  {
+   "id": "i15",
+   "kind": "concept",
+   "question": "How is the timestamp attached to a value when signing with a time?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/timed.py",
+     "start": 45,
+     "end": 51
+    }
+   ]
+  },
+  {
+   "id": "i16",
+   "kind": "named",
+   "question": "What does the `NoneAlgorithm` do?",
+   "relevant": [
+    {
+     "path": "src/itsdangerous/signer.py",
+     "start": 31,
+     "end": 37
+    }
+   ]
+  },
+  {
+   "id": "i17",
+   "kind": "concept",
+   "question": "Why should a salt be used, and what does it change?",
+   "relevant": [
+    {
+     "path": "docs/concepts.rst",
+     "start": 56,
+     "end": 100
+    },
+    {
+     "path": "src/itsdangerous/signer.py",
+     "start": 182,
+     "end": 213
+    }
+   ]
+  }
+ ],
+ "graph": [
+  {
+   "id": "ig01",
+   "target": "sym:src/itsdangerous/signer.py#Signer.derive_key",
+   "dependents": [
+    "sym:src/itsdangerous/signer.py#Signer.get_signature",
+    "sym:src/itsdangerous/signer.py#Signer.verify_signature"
+   ]
+  },
+  {
+   "id": "ig02",
+   "target": "sym:src/itsdangerous/encoding.py#base64_decode",
+   "dependents": [
+    "sym:src/itsdangerous/url_safe.py#URLSafeSerializerMixin.load_payload",
+    "sym:src/itsdangerous/timed.py#TimestampSigner.unsign",
+    "sym:src/itsdangerous/signer.py#Signer.verify_signature"
+   ]
+  },
+  {
+   "id": "ig03",
+   "target": "sym:src/itsdangerous/timed.py#TimestampSigner.get_timestamp",
+   "dependents": [
+    "sym:src/itsdangerous/timed.py#TimestampSigner.sign",
+    "sym:src/itsdangerous/timed.py#TimestampSigner.unsign"
+   ]
+  },
+  {
+   "id": "ig04",
+   "target": "sym:src/itsdangerous/signer.py#_make_keys_list",
+   "dependents": [
+    "sym:src/itsdangerous/serializer.py#Serializer.__init__",
+    "sym:src/itsdangerous/signer.py#Signer.__init__"
+   ]
+  },
+  {
+   "id": "ig05",
+   "target": "sym:src/itsdangerous/encoding.py#int_to_bytes",
+   "dependents": [
+    "sym:src/itsdangerous/timed.py#TimestampSigner.sign"
+   ]
+  },
+  {
+   "id": "ig06",
+   "target": "sym:src/itsdangerous/encoding.py#bytes_to_int",
+   "dependents": [
+    "sym:src/itsdangerous/timed.py#TimestampSigner.unsign"
+   ]
+  },
+  {
+   "id": "ig07",
+   "target": "sym:src/itsdangerous/timed.py#TimestampSigner.timestamp_to_datetime",
+   "dependents": [
+    "sym:src/itsdangerous/timed.py#TimestampSigner.unsign"
+   ]
+  },
+  {
+   "id": "ig08",
+   "target": "sym:src/itsdangerous/serializer.py#Serializer.make_signer",
+   "dependents": [
+    "sym:src/itsdangerous/serializer.py#Serializer.iter_unsigners",
+    "sym:src/itsdangerous/serializer.py#Serializer.dumps"
+   ]
+  },
+  {
+   "id": "ig09",
+   "target": "sym:src/itsdangerous/serializer.py#Serializer.load_payload",
+   "dependents": [
+    "sym:src/itsdangerous/serializer.py#Serializer.loads",
+    "sym:src/itsdangerous/serializer.py#Serializer._loads_unsafe_impl",
+    "sym:src/itsdangerous/url_safe.py#URLSafeSerializerMixin.load_payload",
+    "sym:src/itsdangerous/timed.py#TimedSerializer.loads"
+   ],
+   "note": "self.load_payload in TimedSerializer.loads resolves statically to Serializer.load_payload; the mixin's override calls it through super()."
+  },
+  {
+   "id": "ig10",
+   "target": "sym:src/itsdangerous/serializer.py#is_text_serializer",
+   "dependents": [
+    "sym:src/itsdangerous/serializer.py#Serializer.__init__",
+    "sym:src/itsdangerous/serializer.py#Serializer.load_payload"
+   ]
+  }
+ ]
+}

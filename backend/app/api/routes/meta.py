@@ -13,6 +13,7 @@ class MetaOut(BaseModel):
     embedding_dimensions: int
     chat_model: str
     retrieval_top_k: int
+    retrieval_method: str
     min_relevance_score: float
     chunk_lines: int
     chunk_overlap: int
@@ -27,6 +28,7 @@ def meta(settings: Settings = Depends(get_settings)) -> MetaOut:
         embedding_dimensions=settings.vector_size,
         chat_model=settings.chat_model,
         retrieval_top_k=settings.retrieval_top_k,
+        retrieval_method=settings.retrieval_method,
         min_relevance_score=settings.min_relevance_score,
         chunk_lines=settings.chunk_lines,
         chunk_overlap=settings.chunk_overlap,

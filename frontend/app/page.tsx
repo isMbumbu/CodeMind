@@ -14,7 +14,7 @@ import {
 import { FileView } from "../components/FileView";
 import { Icon } from "../components/Icon";
 import { ArchitectureView } from "../components/ArchitectureView";
-import { ImpactView } from "../components/ImpactView";
+import { ImpactView, type ImpactMode } from "../components/ImpactView";
 import { OverviewView } from "../components/OverviewView";
 import { SettingsView } from "../components/SettingsView";
 import { StatusBar } from "../components/StatusBar";
@@ -82,6 +82,7 @@ export default function Home() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [archModule, setArchModule] = useState<string | null>(null);
   const [impactTarget, setImpactTarget] = useState<string | null>(null);
+  const [impactMode, setImpactMode] = useState<ImpactMode>("impact");
   const [actionError, setActionError] = useState<string | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
@@ -520,17 +521,28 @@ export default function Home() {
               files={files}
               module={archModule}
               onSelectModule={setArchModule}
-              onOpenFile={(p) => openPath(p)}
+              onOpenFile={(p, line) => openPath(p, line ? { start: line, end: line } : null)}
               onAsk={prefill}
+              onImpact={(key, mode) => {
+                setImpactTarget(key);
+                setImpactMode(mode ?? "impact");
+                setView("impact");
+              }}
             />
           )}
 
           {view === "impact" && selected && (
             <ImpactView
-              files={files}
+              repo={selected}
               target={impactTarget}
-              onTarget={setImpactTarget}
-              onOpenFile={(p) => openPath(p)}
+              mode={impactMode}
+              onTarget={(t, m) => {
+                setImpactTarget(t);
+                if (m) setImpactMode(m);
+              }}
+              onOpenFile={(p, line) =>
+                openPath(p, line ? { start: line, end: line } : null)
+              }
               onAsk={prefill}
             />
           )}

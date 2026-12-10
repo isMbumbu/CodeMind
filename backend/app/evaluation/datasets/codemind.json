@@ -1,0 +1,443 @@
+{
+ "repository": "ismbumbu/codemind",
+ "commit": "02fb28839e6d47a136ea9ada42a4c0edece609de",
+ "labelled_by": "Claude (AI assistant), from the source; not yet reviewed by a second person",
+ "labelling_rules": [
+  "Labels were written by reading the source at the pinned commit, before any method was run on the questions.",
+  "A retrieval label is the smallest line range that contains the answer; a question may list several places where the answer is found.",
+  "An excerpt counts as relevant if it overlaps a labelled range in the same file.",
+  "kind=named: the question names a definition in code form; kind=concept: it describes behaviour in words.",
+  "A graph label lists the definitions that call or reference the target directly, outside tests. A call inside an anonymous function or an object-literal method belongs to the nearest named definition around it; module-level code belongs to the file (file:path)."
+ ],
+ "retrieval": [
+  {
+   "id": "c01",
+   "kind": "concept",
+   "question": "How is a repository cloned safely without following symlinks or prompting for credentials?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/fetch.py",
+     "start": 30,
+     "end": 46
+    },
+    {
+     "path": "backend/app/ingestion/fetch.py",
+     "start": 57,
+     "end": 101
+    }
+   ]
+  },
+  {
+   "id": "c02",
+   "kind": "concept",
+   "question": "How are minified files detected and skipped?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/files.py",
+     "start": 36,
+     "end": 43
+    },
+    {
+     "path": "backend/app/ingestion/files.py",
+     "start": 80,
+     "end": 82
+    }
+   ]
+  },
+  {
+   "id": "c03",
+   "kind": "concept",
+   "question": "How is source code split into chunks?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/chunking.py",
+     "start": 20,
+     "end": 51
+    }
+   ]
+  },
+  {
+   "id": "c04",
+   "kind": "concept",
+   "question": "How does re-indexing avoid embedding unchanged files again?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/pipeline.py",
+     "start": 186,
+     "end": 240
+    },
+    {
+     "path": "backend/app/ingestion/pipeline.py",
+     "start": 94,
+     "end": 101
+    }
+   ]
+  },
+  {
+   "id": "c05",
+   "kind": "named",
+   "question": "What goes into `index_signature`?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/pipeline.py",
+     "start": 72,
+     "end": 91
+    }
+   ]
+  },
+  {
+   "id": "c06",
+   "kind": "concept",
+   "question": "What happens to an indexing job if the worker restarts in the middle of it?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/pipeline.py",
+     "start": 383,
+     "end": 405
+    }
+   ]
+  },
+  {
+   "id": "c07",
+   "kind": "concept",
+   "question": "How many old snapshots are kept, and how are the others deleted?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/pipeline.py",
+     "start": 334,
+     "end": 358
+    }
+   ]
+  },
+  {
+   "id": "c08",
+   "kind": "concept",
+   "question": "How are embedding requests split into batches under the token limits?",
+   "relevant": [
+    {
+     "path": "backend/app/embeddings/openai_embedder.py",
+     "start": 14,
+     "end": 16
+    },
+    {
+     "path": "backend/app/embeddings/openai_embedder.py",
+     "start": 38,
+     "end": 51
+    }
+   ]
+  },
+  {
+   "id": "c09",
+   "kind": "concept",
+   "question": "What does the assistant reply when no relevant code is found?",
+   "relevant": [
+    {
+     "path": "backend/app/answering/service.py",
+     "start": 12,
+     "end": 15
+    },
+    {
+     "path": "backend/app/answering/service.py",
+     "start": 35,
+     "end": 37
+    }
+   ]
+  },
+  {
+   "id": "c10",
+   "kind": "concept",
+   "question": "How are vector searches restricted to one snapshot of one repository?",
+   "relevant": [
+    {
+     "path": "backend/app/vectorstore/qdrant_store.py",
+     "start": 57,
+     "end": 67
+    },
+    {
+     "path": "backend/app/vectorstore/qdrant_store.py",
+     "start": 126,
+     "end": 139
+    }
+   ]
+  },
+  {
+   "id": "c11",
+   "kind": "concept",
+   "question": "How does the readiness endpoint check that its dependencies are up?",
+   "relevant": [
+    {
+     "path": "backend/app/api/routes/health.py",
+     "start": 22,
+     "end": 49
+    }
+   ]
+  },
+  {
+   "id": "c12",
+   "kind": "named",
+   "question": "Which URLs does `parse_github_url` accept?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/urls.py",
+     "start": 5,
+     "end": 5
+    },
+    {
+     "path": "backend/app/ingestion/urls.py",
+     "start": 31,
+     "end": 50
+    }
+   ]
+  },
+  {
+   "id": "c13",
+   "kind": "concept",
+   "question": "How are file and line citations in an answer turned into clickable links?",
+   "relevant": [
+    {
+     "path": "frontend/lib/citations.ts",
+     "start": 30,
+     "end": 43
+    }
+   ]
+  },
+  {
+   "id": "c14",
+   "kind": "concept",
+   "question": "Where are conversations stored in the browser?",
+   "relevant": [
+    {
+     "path": "frontend/hooks/useConversations.ts",
+     "start": 27,
+     "end": 55
+    }
+   ]
+  },
+  {
+   "id": "c15",
+   "kind": "concept",
+   "question": "How is the request ID added to every log line?",
+   "relevant": [
+    {
+     "path": "backend/app/core/logging.py",
+     "start": 7,
+     "end": 12
+    }
+   ]
+  },
+  {
+   "id": "c16",
+   "kind": "named",
+   "question": "What text is embedded for each chunk in `embedding_input`?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/pipeline.py",
+     "start": 67,
+     "end": 71
+    }
+   ]
+  },
+  {
+   "id": "c17",
+   "kind": "concept",
+   "question": "Where is the Qdrant collection created and its vector size checked?",
+   "relevant": [
+    {
+     "path": "backend/app/vectorstore/qdrant_store.py",
+     "start": 35,
+     "end": 56
+    }
+   ]
+  },
+  {
+   "id": "c18",
+   "kind": "concept",
+   "question": "How does adding a repository start indexing in the background?",
+   "relevant": [
+    {
+     "path": "backend/app/api/routes/repositories.py",
+     "start": 43,
+     "end": 80
+    },
+    {
+     "path": "backend/app/worker/dispatch.py",
+     "start": 9,
+     "end": 16
+    }
+   ]
+  },
+  {
+   "id": "c19",
+   "kind": "named",
+   "question": "What does `permalink` link to?",
+   "relevant": [
+    {
+     "path": "backend/app/api/routes/chat.py",
+     "start": 22,
+     "end": 25
+    }
+   ]
+  },
+  {
+   "id": "c20",
+   "kind": "concept",
+   "question": "How does the Celery worker run an indexing job?",
+   "relevant": [
+    {
+     "path": "backend/app/worker/tasks.py",
+     "start": 15,
+     "end": 39
+    }
+   ]
+  }
+ ],
+ "graph": [
+  {
+   "id": "cg01",
+   "target": "sym:backend/app/answering/service.py#answer_question",
+   "dependents": [
+    "sym:backend/app/api/routes/chat.py#chat"
+   ]
+  },
+  {
+   "id": "cg02",
+   "target": "sym:backend/app/answering/service.py#format_context",
+   "dependents": [
+    "sym:backend/app/answering/service.py#answer_question"
+   ]
+  },
+  {
+   "id": "cg03",
+   "target": "sym:backend/app/ingestion/chunking.py#window_chunks",
+   "dependents": [
+    "sym:backend/app/ingestion/pipeline.py#_build_snapshot"
+   ]
+  },
+  {
+   "id": "cg04",
+   "target": "sym:backend/app/ingestion/files.py#collect_source_files",
+   "dependents": [
+    "sym:backend/app/ingestion/pipeline.py#run_index_job"
+   ]
+  },
+  {
+   "id": "cg05",
+   "target": "sym:backend/app/ingestion/pipeline.py#index_signature",
+   "dependents": [
+    "sym:backend/app/ingestion/pipeline.py#run_index_job"
+   ]
+  },
+  {
+   "id": "cg06",
+   "target": "sym:backend/app/ingestion/pipeline.py#prune_snapshots",
+   "dependents": [
+    "sym:backend/app/ingestion/pipeline.py#run_index_job"
+   ]
+  },
+  {
+   "id": "cg07",
+   "target": "sym:backend/app/api/routes/repositories.py#_start_indexing",
+   "dependents": [
+    "sym:backend/app/api/routes/repositories.py#create_repository",
+    "sym:backend/app/api/routes/repositories.py#reindex_repository"
+   ]
+  },
+  {
+   "id": "cg08",
+   "target": "sym:backend/app/ingestion/urls.py#parse_github_url",
+   "dependents": [
+    "sym:backend/app/api/routes/repositories.py#create_repository",
+    "sym:backend/app/ingestion/pipeline.py#run_index_job"
+   ]
+  },
+  {
+   "id": "cg09",
+   "target": "sym:backend/app/retrieval/search.py#semantic_search",
+   "dependents": [
+    "sym:backend/app/api/routes/chat.py#chat"
+   ]
+  },
+  {
+   "id": "cg10",
+   "target": "sym:backend/app/ingestion/pipeline.py#embedding_input",
+   "dependents": [
+    "sym:backend/app/ingestion/pipeline.py#_build_snapshot"
+   ]
+  },
+  {
+   "id": "cg11",
+   "target": "sym:backend/app/worker/dispatch.py#get_job_dispatcher",
+   "dependents": [
+    "sym:backend/app/api/routes/repositories.py#create_repository",
+    "sym:backend/app/api/routes/repositories.py#reindex_repository"
+   ],
+   "note": "Referenced as Depends(get_job_dispatcher) in the route signatures."
+  },
+  {
+   "id": "cg12",
+   "target": "sym:backend/app/core/logging.py#configure_logging",
+   "dependents": [
+    "sym:backend/app/main.py#create_app",
+    "sym:backend/app/worker/celery_app.py#_configure_logging"
+   ]
+  },
+  {
+   "id": "cg13",
+   "target": "sym:frontend/lib/citations.ts#linkifyCitations",
+   "dependents": [
+    "sym:frontend/components/AnswerBody.tsx#AnswerBody"
+   ]
+  },
+  {
+   "id": "cg14",
+   "target": "sym:frontend/lib/citations.ts#findSupportingCitation",
+   "dependents": [
+    "sym:frontend/components/AnswerBody.tsx#AnswerBody"
+   ],
+   "note": "Called in the `a` method of an object literal inside AnswerBody."
+  },
+  {
+   "id": "cg15",
+   "target": "sym:frontend/lib/citations.ts#parseRef",
+   "dependents": [
+    "sym:frontend/lib/citations.ts#linkifyCitations"
+   ],
+   "note": "Called in an anonymous replace callback inside linkifyCitations."
+  },
+  {
+   "id": "cg16",
+   "target": "sym:frontend/lib/citations.ts#refFromHref",
+   "dependents": [
+    "sym:frontend/components/AnswerBody.tsx#AnswerBody"
+   ]
+  },
+  {
+   "id": "cg17",
+   "target": "sym:backend/app/ingestion/fetch.py#_classify_clone_error",
+   "dependents": [
+    "sym:backend/app/ingestion/fetch.py#GitCloneFetcher.__call__"
+   ]
+  },
+  {
+   "id": "cg18",
+   "target": "sym:backend/app/ingestion/files.py#_is_minified",
+   "dependents": [
+    "sym:backend/app/ingestion/files.py#collect_source_files"
+   ]
+  },
+  {
+   "id": "cg19",
+   "target": "sym:backend/app/api/routes/chat.py#permalink",
+   "dependents": [
+    "sym:backend/app/api/routes/chat.py#chat"
+   ]
+  },
+  {
+   "id": "cg20",
+   "target": "sym:backend/app/ingestion/pipeline.py#run_index_job",
+   "dependents": [
+    "sym:backend/app/worker/tasks.py#execute"
+   ]
+  }
+ ]
+}

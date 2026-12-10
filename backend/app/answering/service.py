@@ -53,6 +53,8 @@ Grounding rules:
 - State as fact only what the excerpts show. Never invent files, symbols, dependencies or behaviour.
 - Cite every factual claim inline as [path:start-end], using the exact paths and line ranges given.
 - If the excerpts do not contain what the question needs, say so plainly and suggest what to ask instead.
+- "Code graph facts", when given, come from static analysis of the same commit (which definitions
+  call, render or import which): you may state them, citing the file and line they give.
 - Questions asking for a judgement (quality, a rating, risks, design) are fine: give your assessment,
   base it on cited evidence, and make clear it covers only the code you were shown.
 
@@ -174,15 +176,23 @@ def answer_question(
     chunks: list[RetrievedChunk],
     chat_model: ChatModel,
     history: Sequence[Turn] = (),
+    graph_facts: Sequence[str] = (),
 ) -> Answer:
     if not chunks:
         return classify_without_evidence(question, history, chat_model)
+    facts = (
+        "Code graph facts (static analysis of this commit):\n"
+        + "\n".join(f"- {f}" for f in graph_facts)
+        + "\n\n"
+        if graph_facts
+        else ""
+    )
     messages: list[ChatMessage] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         *history_messages(history),
         {
             "role": "user",
-            "content": f"Question: {question}\n\nRepository excerpts:\n{format_context(chunks)}",
+            "content": f"Question: {question}\n\n{facts}Repository excerpts:\n{format_context(chunks)}",
         },
     ]
     text = chat_model.complete(messages)

@@ -99,7 +99,9 @@ class ChatResponse(BaseModel):
     answer: str
     citations: list[Citation]
     commit_sha: str | None
-    retrieval: Literal["semantic", "keyword"] = Field(description="How the cited excerpts were found")
+    retrieval: Literal["hybrid", "semantic", "keyword"] = Field(
+        description="How the excerpts were found: hybrid (vector and keyword fused), semantic or keyword"
+    )
     retrieval_note: str | None = Field(
         default=None, description="Why keyword search was used when semantic search was expected"
     )
