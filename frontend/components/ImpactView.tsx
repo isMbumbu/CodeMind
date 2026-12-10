@@ -28,6 +28,11 @@ interface Props {
   onTarget: (target: string | null, mode?: ImpactMode) => void;
   onOpenFile: (path: string, line?: number) => void;
   onAsk: (question: string) => void;
+  /** A name typed elsewhere that matched several definitions (or none exactly): start the search
+   * with it so the developer picks. `seq` restarts the search when the same text is sent again. */
+  query?: { text: string; seq: number } | null;
+  /** False inside Investigate, whose tabs already switch between impact and trace. */
+  showModes?: boolean;
 }
 
 /** A file path chosen elsewhere in the app becomes a file key here. */
@@ -41,7 +46,7 @@ export function toKey(target: string): string {
  * language's rules (confirmed) or matched by URL or a unique name (inferred). No language model is
  * involved, so nothing here is guessed.
  */
-export function ImpactView({ repo, target, mode, onTarget, onOpenFile, onAsk }: Props) {
+export function ImpactView({ repo, target, mode, onTarget, onOpenFile, onAsk, query, showModes = true }: Props) {
   const key = target ? toKey(target) : null;
   const impact = useResource<Impact>(mode === "impact" && key ? `${repo.id}|i|${key}` : null, () =>
     api.impact(repo.id, key!),
@@ -64,6 +69,7 @@ export function ImpactView({ repo, target, mode, onTarget, onOpenFile, onAsk }: 
       <header className="impact-head">
         <div className="impact-title">
           <h2>{mode === "impact" ? "Change impact" : "Flow trace"}</h2>
+          {showModes && (
           <div className="seg" role="tablist" aria-label="Analysis">
             <button
               type="button"
@@ -84,13 +90,19 @@ export function ImpactView({ repo, target, mode, onTarget, onOpenFile, onAsk }: 
               What does it run?
             </button>
           </div>
+          )}
         </div>
         <p className="muted">
           {mode === "impact"
             ? "Pick a function, class or file you plan to change: see what depends on it, which API routes and screens reach it, and which tests cover it."
             : "Pick a function, component or API route: follow what it calls, across the frontend and backend, down to models, services and settings."}
         </p>
-        <NodePicker repoId={repo.id} onPick={(n) => onTarget(n.key, mode)} />
+        <NodePicker
+          key={query?.seq ?? 0}
+          repoId={repo.id}
+          initialQuery={query?.text ?? ""}
+          onPick={(n) => onTarget(n.key, mode)}
+        />
       </header>
 
       {!key && <ImpactIntro mode={mode} />}
@@ -172,9 +184,17 @@ function ImpactIntro({ mode }: { mode: ImpactMode }) {
   );
 }
 
-function NodePicker({ repoId, onPick }: { repoId: string; onPick: (node: CodeNode) => void }) {
-  const [query, setQuery] = useState("");
-  const [debounced, setDebounced] = useState("");
+function NodePicker({
+  repoId,
+  initialQuery,
+  onPick,
+}: {
+  repoId: string;
+  initialQuery: string;
+  onPick: (node: CodeNode) => void;
+}) {
+  const [query, setQuery] = useState(initialQuery);
+  const [debounced, setDebounced] = useState(initialQuery.trim());
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query.trim()), 160);
     return () => clearTimeout(t);

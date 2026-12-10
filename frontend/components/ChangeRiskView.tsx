@@ -12,6 +12,8 @@ import { CopyButton, Skeleton } from "./ui";
 interface Props {
   repo: Repository;
   onOpenFile: (path: string, line?: number) => void;
+  /** A pull request or range sent from an investigation: analysed on arrival. `seq` reruns it. */
+  request?: { input: string; seq: number } | null;
 }
 
 type State =
@@ -23,7 +25,9 @@ type State =
 // The last analysis per repository, kept while the page is open so switching views does not lose it.
 const lastRun = new Map<string, { input: string; report: ChangeReport }>();
 
-export function ChangeRiskView({ repo, onOpenFile }: Props) {
+let handledRequest = 0;
+
+export function ChangeRiskView({ repo, onOpenFile, request }: Props) {
   const [input, setInput] = useState(() => lastRun.get(repo.id)?.input ?? "");
   const [state, setState] = useState<State>(() => {
     const saved = lastRun.get(repo.id);
@@ -38,8 +42,7 @@ export function ChangeRiskView({ repo, onOpenFile }: Props) {
     current.current += 1; // a request still running for another repository is ignored
   }, [repo.id]);
 
-  const run = async (event: FormEvent) => {
-    event.preventDefault();
+  const analyse = async (input: string) => {
     const target = parseChangeInput(input, repo.full_name);
     if ("error" in target) {
       setState({ status: "error", message: target.error });
@@ -58,6 +61,22 @@ export function ChangeRiskView({ repo, onOpenFile }: Props) {
       setState({ status: "error", message });
     }
   };
+
+  const run = (event: FormEvent) => {
+    event.preventDefault();
+    void analyse(input);
+  };
+
+  // Sent from an investigation: show what is being analysed and run it.
+  const analyseRef = useRef(analyse);
+  analyseRef.current = analyse;
+  useEffect(() => {
+    // Each request runs once, not again every time the view is opened.
+    if (!request || request.seq <= handledRequest) return;
+    handledRequest = request.seq;
+    setInput(request.input);
+    void analyseRef.current(request.input);
+  }, [request]);
 
   return (
     <div className="view impact changes">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   useJobEstimate,
   useSnapshots,
@@ -37,6 +37,8 @@ interface Props {
   onOpenFile: (path: string) => void;
   onAsk: () => void;
   onOpenModule: (module: string) => void;
+  /** The investigation input: the most prominent thing on a repository's overview. */
+  investigate?: ReactNode;
 }
 
 // Distinguishable on the dark surface; the last one is "other".
@@ -213,6 +215,7 @@ export function OverviewView({
   onOpenFile,
   onAsk,
   onOpenModule,
+  investigate,
 }: Props) {
   const me = useMe();
   const loadedFiles = files.status === "loaded" ? files.files : null;
@@ -376,6 +379,8 @@ export function OverviewView({
       {job && (state !== "ready" || job.status === "failed") && (
         <IndexingCard repo={repo} job={job} />
       )}
+
+      {investigate}
 
       <section className="metrics" aria-label="Repository metrics">
         <Metric

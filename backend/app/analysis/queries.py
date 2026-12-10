@@ -458,7 +458,8 @@ def assess(index: GraphIndex) -> list[Finding]:
 
 
 def find_nodes(index: GraphIndex, query: str, limit: int = 20) -> list[str]:
-    """Definitions and files whose name matches `query` (case-insensitive), best matches first."""
+    """Definitions, API routes and files whose name matches `query` (case-insensitive), best
+    matches first. A route matches by method and path ("POST /api/farmers") or path alone."""
     q = query.strip().lower()
     if not q:
         return []
@@ -471,6 +472,12 @@ def find_nodes(index: GraphIndex, query: str, limit: int = 20) -> list[str]:
             scored.append((1, key))
         elif q in qual or q in path.lower():
             scored.append((3, key))
+    for key, route in index.graph.routes.items():
+        label, path = f"{route.method} {route.path}".lower(), route.path.lower()
+        if q in (label, path):
+            scored.append((0, key))
+        elif q in label:
+            scored.append((2, key))
     for path in index.graph.files:
         base = path.rsplit("/", 1)[-1].lower()
         if q == base or base.split(".")[0] == q:

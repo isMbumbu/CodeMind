@@ -12,7 +12,18 @@ import { FileExplorer } from "./FileExplorer";
 import { Icon, type IconName } from "./Icon";
 import { Skeleton, StateDot } from "./ui";
 
-export type View = "overview" | "architecture" | "workspace" | "impact" | "changes" | "file" | "settings";
+export type View =
+  | "overview"
+  | "architecture"
+  | "workspace"
+  | "impact"
+  | "changes"
+  | "history"
+  | "file"
+  | "settings";
+
+/** Investigate is one destination: questions (workspace) and the code graph (impact, trace). */
+export const INVESTIGATE_VIEWS: readonly View[] = ["workspace", "impact"];
 
 interface Props {
   repos: Repository[];
@@ -37,13 +48,24 @@ interface Props {
 
 const STATE_TEXT = { ready: "Indexed", indexing: "Indexing", failed: "Failed", pending: "Pending" } as const;
 
-const NAV: { view: Exclude<View, "file">; label: string; icon: IconName }[] = [
-  { view: "overview", label: "Overview", icon: "overview" },
-  { view: "architecture", label: "Architecture", icon: "graph" },
-  { view: "workspace", label: "AI Workspace", icon: "chat" },
-  { view: "impact", label: "Change Impact", icon: "impact" },
-  { view: "changes", label: "Change Risk", icon: "shield" },
-  { view: "settings", label: "Settings", icon: "settings" },
+type NavItem = { view: Exclude<View, "file">; label: string; icon: IconName; also?: readonly View[] };
+
+/** Organised around one journey: understand, investigate, assess the change. */
+const NAV: { group: string | null; items: NavItem[] }[] = [
+  {
+    group: "Workspace",
+    items: [
+      { view: "overview", label: "Overview", icon: "overview" },
+      { view: "workspace", label: "Investigate", icon: "search", also: INVESTIGATE_VIEWS },
+      { view: "changes", label: "Change Risk", icon: "shield" },
+      { view: "architecture", label: "Architecture", icon: "graph" },
+    ],
+  },
+  {
+    group: "Repository",
+    items: [{ view: "history", label: "Snapshots and history", icon: "history" }],
+  },
+  { group: null, items: [{ view: "settings", label: "Settings", icon: "settings" }] },
 ];
 
 function RepoSwitcher({
@@ -236,21 +258,29 @@ export function Sidebar(props: Props) {
         </div>
       )}
 
-      <ul className="nav">
-        {NAV.map((item) => (
-          <li key={item.view}>
-            <button
-              type="button"
-              className={`nav-item ${view === item.view ? "active" : ""}`}
-              aria-current={view === item.view ? "page" : undefined}
-              onClick={() => onNavigate(item.view)}
-            >
-              <Icon name={item.icon} />
-              {item.label}
-            </button>
-          </li>
-        ))}
-      </ul>
+      {NAV.map(({ group, items }) => (
+        <div key={group ?? "other"} className="nav-group">
+          {group && <span className="nav-group-label">{group}</span>}
+          <ul className="nav">
+            {items.map((item) => {
+              const active = view === item.view || !!item.also?.includes(view);
+              return (
+                <li key={item.view}>
+                  <button
+                    type="button"
+                    className={`nav-item ${active ? "active" : ""}`}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => onNavigate(item.view)}
+                  >
+                    <Icon name={item.icon} />
+                    {item.label}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
 
       <SideSection
         id="files"

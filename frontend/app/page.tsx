@@ -20,7 +20,10 @@ import { OverviewView } from "../components/OverviewView";
 import { GitHubAccess } from "../components/GitHubAccess";
 import { SettingsView } from "../components/SettingsView";
 import { StatusBar } from "../components/StatusBar";
-import { Sidebar, type View } from "../components/Sidebar";
+import { INVESTIGATE_VIEWS, Sidebar, type View } from "../components/Sidebar";
+import { InvestigateBox } from "../components/InvestigateBox";
+import { InvestigateTabs } from "../components/InvestigateTabs";
+import { SnapshotsView } from "../components/SnapshotsView";
 import { messageAnchor } from "../components/Thread";
 import {
   useExampleQuestions,
@@ -35,6 +38,7 @@ import { useRepositories } from "../hooks/useRepositories";
 import { SessionContext, useSession } from "../hooks/useSession";
 import { api, type Repository } from "../lib/api";
 import { canAsk, displayState } from "../lib/format";
+import { classifyInvestigation, exactMatch, type InvestigateMode } from "../lib/intent";
 
 const SELECTED_KEY = "codemind.selectedRepo";
 const WIDE_QUERY = "(min-width: 1280px)";
@@ -58,7 +62,7 @@ export default function Home() {
   const conversations = useConversations(conversationOwner(session.me));
 
   const [chosenId, setChosenId] = useState<string | null>(null);
-  const [view, setView] = useState<View>("workspace");
+  const [view, setView] = useState<View>("overview");
   const [openFile, setOpenFile] = useState<{
     path: string;
     range: Range | null;
@@ -85,6 +89,9 @@ export default function Home() {
   const [archModule, setArchModule] = useState<string | null>(null);
   const [impactTarget, setImpactTarget] = useState<string | null>(null);
   const [impactMode, setImpactMode] = useState<ImpactMode>("impact");
+  // Sent from the investigation input: a name to search for, or a pull request to analyse.
+  const [impactQuery, setImpactQuery] = useState<{ text: string; seq: number } | null>(null);
+  const [changeRequest, setChangeRequest] = useState<{ input: string; seq: number } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
@@ -157,6 +164,8 @@ export default function Home() {
     setTabs([]);
     setArchModule(null);
     setImpactTarget(null);
+    setImpactQuery(null);
+    setChangeRequest(null);
     setView((v) => (v === "file" ? "workspace" : v));
     setSidebarOpen(false);
   }, []);
@@ -223,6 +232,63 @@ export default function Home() {
     if (question) setDrafts((d) => ({ ...d, [repoId]: question }));
     setView("workspace");
     requestAnimationFrame(() => composerRef.current?.focus());
+  }
+
+  /**
+   * The investigation input: decide which capability answers it and open it there. Returns a
+   * message to show under the input when nothing could be started.
+   */
+  async function investigate(text: string, mode: InvestigateMode): Promise<string | null> {
+    if (!selected) return "Choose a repository first.";
+    const paths = new Set(files.status === "loaded" ? files.files.map((f) => f.path) : []);
+    const intent = classifyInvestigation(text, mode, { repoFullName: selected.full_name, paths });
+    const askQuestion = (question: string) => {
+      if (selected.answers_available === false) {
+        return "Answers from the AI model are off for this private repository while the model is hosted. Name a function, file or route to see what depends on it, or review a pull request.";
+      }
+      setView("workspace");
+      send(question);
+      return null;
+    };
+    const openGraph = (key: string, graphMode: ImpactMode) => {
+      setImpactTarget(key);
+      setImpactMode(graphMode);
+      setImpactQuery(null);
+      setView("impact");
+    };
+    switch (intent.kind) {
+      case "invalid":
+        return intent.message;
+      case "question":
+        return askQuestion(intent.text);
+      case "change":
+        setChangeRequest({ input: intent.input, seq: Date.now() });
+        setView("changes");
+        return null;
+      case "target":
+        openGraph(intent.key, intent.mode);
+        return null;
+      case "lookup": {
+        let nodes: Awaited<ReturnType<typeof api.searchCode>> = [];
+        try {
+          nodes = await api.searchCode(selected.id, intent.query);
+        } catch {
+          nodes = []; // no graph for this snapshot yet: fall through
+        }
+        const match = exactMatch(nodes, intent.query);
+        if (match) {
+          openGraph(match.key, intent.mode);
+          return null;
+        }
+        if (intent.fallbackToQuestion) return askQuestion(text.trim());
+        // Several candidates, or none exactly: let the developer pick, never guess.
+        setImpactTarget(null);
+        setImpactMode(intent.mode);
+        setImpactQuery({ text: intent.query, seq: Date.now() });
+        setView("impact");
+        return null;
+      }
+    }
   }
 
   function openPath(path: string, range: Range | null = null) {
@@ -333,8 +399,9 @@ export default function Home() {
   const titles: Record<View, string> = {
     overview: "Overview",
     architecture: "Architecture",
-    workspace: "AI Workspace",
-    impact: "Change Impact",
+    workspace: "Investigate",
+    impact: "Investigate",
+    history: "Snapshots and history",
     changes: "Change Risk",
     file: openFile?.path.split("/").pop() ?? "File",
     settings: "Settings",
@@ -361,9 +428,24 @@ export default function Home() {
     },
     {
       id: "workspace",
-      label: "Go to AI workspace",
-      icon: "chat",
+      label: "Investigate",
+      icon: "search",
       run: () => navigate("workspace"),
+    },
+    {
+      id: "impact",
+      label: "Find what depends on a function, file or route",
+      icon: "impact",
+      run: () => {
+        setImpactMode("impact");
+        navigate("impact");
+      },
+    },
+    {
+      id: "history",
+      label: "Snapshots and history",
+      icon: "history",
+      run: () => navigate("history"),
     },
     {
       id: "changes",
@@ -521,10 +603,24 @@ export default function Home() {
                 setArchModule(m || null);
                 setView("architecture");
               }}
+              investigate={
+                selected && (
+                  <InvestigateBox
+                    key={selected.id}
+                    repoName={selected.full_name}
+                    commitSha={selected.commit_sha}
+                    ready={ready}
+                    notReadyReason={
+                      state === "failed" ? "Indexing failed: re-index to investigate" : "Available once indexed"
+                    }
+                    onSubmit={investigate}
+                  />
+                )
+              }
             />
           )}
 
-          {(view === "architecture" || view === "impact" || view === "changes") && !selected && (
+          {(view === "architecture" || view === "impact" || view === "changes" || view === "history") && !selected && (
             <OverviewView
               repo={null}
               loaded={loaded}
@@ -554,8 +650,25 @@ export default function Home() {
             />
           )}
 
+          {INVESTIGATE_VIEWS.includes(view) && selected && (
+            <InvestigateTabs
+              active={view === "workspace" ? "ask" : impactMode}
+              onChange={(tab) => {
+                if (tab === "ask") setView("workspace");
+                else {
+                  setImpactMode(tab);
+                  setView("impact");
+                }
+              }}
+            />
+          )}
+
+          {view === "history" && selected && <SnapshotsView repo={selected} />}
+
           {view === "impact" && selected && (
             <ImpactView
+              query={impactQuery}
+              showModes={false}
               repo={selected}
               target={impactTarget}
               mode={impactMode}
@@ -573,6 +686,7 @@ export default function Home() {
           {view === "changes" && selected && (
             <ChangeRiskView
               repo={selected}
+              request={changeRequest}
               onOpenFile={(p, line) => openPath(p, line ? { start: line, end: line } : null)}
             />
           )}
