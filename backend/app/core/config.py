@@ -33,6 +33,16 @@ class Settings(BaseSettings):
     embedding_model: str = "text-embedding-3-small"
     embedding_dimensions: int | None = None
     embedding_batch_size: int = Field(default=96, ge=1, le=2048)
+    # Optional separate API for embeddings (e.g. Gemini's OpenAI-compatible endpoint). When
+    # EMBEDDING_BASE_URL is empty, embeddings use OPENAI_BASE_URL / OPENAI_API_KEY.
+    embedding_base_url: str | None = None
+    embedding_api_key: str = ""
+    # Ask the model for EMBEDDING_DIMENSIONS-sized vectors (models with adjustable output size).
+    embedding_request_dimensions: bool = False
+    embedding_max_input_tokens: int = Field(default=8_191, ge=256)
+    # Free tiers meter tokens and requests per minute; the embedder paces itself under them.
+    embedding_tokens_per_minute: int | None = Field(default=None, ge=1_000)
+    embedding_requests_per_minute: int | None = Field(default=None, ge=1)
     chat_model: str = "gpt-4o-mini"
     # Optional separate API for chat, e.g. a free hosted model (Groq, Gemini) while embeddings stay
     # local. When CHAT_BASE_URL is empty, chat uses the same API as embeddings.
@@ -63,7 +73,15 @@ class Settings(BaseSettings):
     retrieval_top_k: int = Field(default=8, ge=1, le=50)
     min_relevance_score: float = Field(default=0.25, ge=0.0, le=1.0)
 
-    @field_validator("embedding_dimensions", "openai_base_url", "chat_base_url", mode="before")
+    @field_validator(
+        "embedding_dimensions",
+        "openai_base_url",
+        "chat_base_url",
+        "embedding_base_url",
+        "embedding_tokens_per_minute",
+        "embedding_requests_per_minute",
+        mode="before",
+    )
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:
         # Docker Compose passes unset variables as empty strings.

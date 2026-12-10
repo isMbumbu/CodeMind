@@ -5,15 +5,19 @@ import openai
 from openai import OpenAI
 
 from app.embeddings.base import EmbeddingError, EmbedPurpose
+from app.embeddings.rate_limit import MinuteRateLimiter
 from app.ingestion.tokens import Tokenizer
 
 logger = logging.getLogger(__name__)
 
-# Works with OpenAI and any OpenAI-compatible server (e.g. Ollama).
+# Works with OpenAI and any OpenAI-compatible API (Ollama, Gemini's OpenAI endpoint...).
 # OpenAI caps a single embeddings request at 300k tokens across all inputs; stay well under it.
 MAX_TOKENS_PER_REQUEST = 250_000
-# Per-input limit for the text-embedding-3 family.
+# Per-input limit for the text-embedding-3 family; other models set their own.
 MAX_TOKENS_PER_INPUT = 8_191
+# Token counts come from a tiktoken approximation of the provider's tokenizer: keep a margin
+# under per-minute quotas so the provider's own count does not exceed them.
+QUOTA_SAFETY = 0.8
 
 
 class OpenAIEmbedder:
@@ -27,6 +31,10 @@ class OpenAIEmbedder:
         batch_size: int = 96,
         document_prefix: str = "",
         query_prefix: str = "",
+        max_input_tokens: int = MAX_TOKENS_PER_INPUT,
+        request_dimensions: bool = False,
+        tokens_per_minute: int | None = None,
+        requests_per_minute: int | None = None,
     ) -> None:
         self.client = client
         self.model = model
@@ -34,33 +42,53 @@ class OpenAIEmbedder:
         self.tokenizer = tokenizer
         self.batch_size = batch_size
         self.prefixes: dict[EmbedPurpose, str] = {"document": document_prefix, "query": query_prefix}
+        self.max_input_tokens = max_input_tokens
+        # Models with adjustable output size (text-embedding-3, Gemini) are asked for `dimension`.
+        self.request_dimensions = request_dimensions
+        budget = int(tokens_per_minute * QUOTA_SAFETY) if tokens_per_minute else None
+        self.max_request_tokens = min(MAX_TOKENS_PER_REQUEST, budget) if budget else MAX_TOKENS_PER_REQUEST
+        self.limiter = MinuteRateLimiter(
+            tokens_per_minute=budget,
+            requests_per_minute=requests_per_minute,
+        )
 
-    def _batches(self, texts: list[str]) -> Iterator[list[str]]:
+    def _batches(self, texts: list[str]) -> Iterator[tuple[list[str], int]]:
+        limit = min(self.max_input_tokens, self.max_request_tokens)
         batch: list[str] = []
         batch_tokens = 0
         for text, tokens in zip(texts, self.tokenizer.count_many(texts), strict=True):
-            if tokens > MAX_TOKENS_PER_INPUT:
-                text, tokens = self.tokenizer.truncate(text, MAX_TOKENS_PER_INPUT), MAX_TOKENS_PER_INPUT
-            if batch and (len(batch) >= self.batch_size or batch_tokens + tokens > MAX_TOKENS_PER_REQUEST):
-                yield batch
+            if tokens > limit:
+                text, tokens = self.tokenizer.truncate(text, limit), limit
+            if batch and (len(batch) >= self.batch_size or batch_tokens + tokens > self.max_request_tokens):
+                yield batch, batch_tokens
                 batch, batch_tokens = [], 0
             batch.append(text)
             batch_tokens += tokens
         if batch:
-            yield batch
+            yield batch, batch_tokens
 
     def embed(self, texts: list[str], *, purpose: EmbedPurpose = "document") -> list[list[float]]:
         prefix = self.prefixes[purpose]
         if prefix:
             texts = [prefix + text for text in texts]
         vectors: list[list[float]] = []
-        for batch in self._batches(texts):
+        for batch, tokens in self._batches(texts):
+            self.limiter.acquire(tokens)
             try:
                 # The OpenAI client retries rate limits and 5xx responses with backoff.
-                response = self.client.embeddings.create(model=self.model, input=batch)
+                if self.request_dimensions:
+                    response = self.client.embeddings.create(
+                        model=self.model, input=batch, dimensions=self.dimension
+                    )
+                else:
+                    response = self.client.embeddings.create(model=self.model, input=batch)
             except openai.OpenAIError as exc:
                 logger.exception("Embedding request failed (batch of %d)", len(batch))
                 raise EmbeddingError(f"Embedding provider error: {type(exc).__name__}") from exc
             ordered = sorted(response.data, key=lambda item: item.index)
+            if len(ordered) != len(batch) or any(len(item.embedding) != self.dimension for item in ordered):
+                raise EmbeddingError(
+                    f"Embedding provider returned vectors of an unexpected size (expected {self.dimension})"
+                )
             vectors.extend(item.embedding for item in ordered)
         return vectors

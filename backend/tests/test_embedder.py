@@ -15,7 +15,8 @@ class FakeEmbeddingsAPI:
         self.requests: list[list[str]] = []
         self.fail = fail
 
-    def create(self, *, model: str, input: list[str]) -> Any:
+    def create(self, *, model: str, input: list[str], **kwargs: Any) -> Any:
+        self.kwargs = kwargs
         if self.fail:
             request = httpx.Request("POST", "https://api.openai.com/v1/embeddings")
             raise openai.APIConnectionError(request=request)
@@ -71,3 +72,42 @@ def test_applies_task_prefix_for_each_purpose() -> None:
     embedder.embed(["def login(): ..."])
     embedder.embed(["where is login handled?"], purpose="query")
     assert api.requests == [["search_document: def login(): ..."], ["search_query: where is login handled?"]]
+
+
+def test_requests_dimensions_and_rejects_wrong_sized_vectors() -> None:
+    api = FakeEmbeddingsAPI()
+    client: Any = SimpleNamespace(embeddings=api)
+    embedder = OpenAIEmbedder(
+        client,
+        model="gemini-embedding-001",
+        dimension=1,
+        tokenizer=get_tokenizer("x"),
+        request_dimensions=True,
+    )
+    embedder.embed(["a"])
+    assert api.kwargs == {"dimensions": 1}
+    embedder.dimension = 768  # the fake returns 1-d vectors: a provider ignoring `dimensions`
+    with pytest.raises(EmbeddingError, match="unexpected size"):
+        embedder.embed(["a"])
+
+
+def test_paces_requests_under_a_per_minute_token_quota() -> None:
+    api = FakeEmbeddingsAPI()
+    client: Any = SimpleNamespace(embeddings=api)
+    embedder = OpenAIEmbedder(
+        client, model="m", dimension=1, tokenizer=get_tokenizer("x"), batch_size=100, tokens_per_minute=1_000
+    )
+    now = [0.0]
+    slept: list[float] = []
+    embedder.limiter._clock = lambda: now[0]
+
+    def sleep(seconds: float) -> None:
+        slept.append(seconds)
+        now[0] += seconds
+
+    embedder.limiter._sleep = sleep
+    texts = ["word " * 150] * 10  # ~1 500 tokens: more than one minute's budget (800)
+    vectors = embedder.embed(texts)
+    assert len(vectors) == 10
+    assert all(sum(get_tokenizer("x").count(t) for t in r) <= 800 for r in api.requests)
+    assert len(api.requests) > 1 and slept and sum(slept) >= 60
