@@ -195,6 +195,10 @@ celery -A app.worker.celery_app worker --loglevel=INFO
 | `GET` | `/api/repositories/{id}/impact?target=` | Impact of changing a node (`sym:path#name`, `file:path` or `route:METHOD /path`) |
 | `GET` | `/api/repositories/{id}/trace?start=&depth=` | What a node runs, as a tree with evidence |
 | `POST` | `/api/repositories/{id}/changes` `{pull_request}` or `{base, head}` | Change-risk report of a pull request or commit range, with a Markdown rendering |
+| `GET` | `/api/github-app/status` | Whether the GitHub App is set up, the viewer's linked installations, and what private code may use |
+| `GET` | `/api/github-app/register` · `/created` · `/connect` · `/callback` | Browser round trips: create the App from a manifest (admin), link installations |
+| `GET` | `/api/github-app/repositories` | Repositories the viewer's installations can read |
+| `POST` | `/api/github-app/repositories` `{installation_id, full_name}` | Add (or re-index) a repository read through the App, private ones included |
 | `GET` | `/health`, `/health/ready` | Liveness and dependency readiness |
 
 ## Configuration
@@ -251,9 +255,38 @@ no GitHub token is stored.
 
 See [ADR 0006](docs/decisions/0006-identity-and-quotas.md).
 
+## Private and organization repositories
+
+Private repositories are read through a GitHub App that you create for your server. It needs
+sign-in and `DATA_ENCRYPTION_KEY` (`scripts/rotate-secret.sh DATA_ENCRYPTION_KEY` generates one).
+
+1. **Create the App.** An admin opens **Settings → Private & organization repositories → Create
+   the GitHub App**. GitHub shows the App's permissions and asks you to confirm. It may read code,
+   metadata and pull requests, and nothing else. Its secrets are stored encrypted.
+2. **Install it** on your account or an organization, and choose the repositories it may read.
+   GitHub then sends you back, and CodeMind links the installation to you. It does so only if the
+   GitHub account that authorized is the one signed in to CodeMind. An organization's installation
+   made by someone else is linked with **Connect** (GitHub confirms you can access it).
+3. **Add a repository** from the list. It is visible only to you.
+
+**Private code is never sent to a hosted AI model.** A model server counts as local by its host
+name (`LOCAL_MODEL_HOSTS`: localhost, `host.docker.internal`, `ollama` by default).
+
+- With a hosted chat model (for example Groq), questions about private repositories are refused
+  before any quota is used.
+- With a hosted embedding model, private code is indexed for keyword search only.
+- Change Risk, Change Impact, Architecture and the code graph never use a model, and work in full.
+
+**Tokens.** Installation tokens are read-only, created only when needed, kept in memory until
+shortly before they expire, and never stored. Clones receive the token through git's environment
+configuration, never on the command line, in the URL or in `.git/config`. The clone is deleted
+after indexing. See [ADR 0010](docs/decisions/0010-github-app-and-private-code.md).
+
 ## Known limitations
 
-- Public GitHub repositories only (private repositories arrive with the GitHub App).
+- Private repositories need the GitHub App. Pull request comments and webhooks (analysing each pull
+  request automatically) are not built yet. A repository the App loses access to fails on its next
+  re-index, with a message saying so.
 - Chunks are line windows rather than functions or classes. Fusion keeps each method's first
   result, but can still drop a lower-ranked result that only one method found. Questions worded
   unlike the code (for example "never indexed" for a `SKIP_DIRS` list) are missed by every method.

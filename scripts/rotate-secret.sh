@@ -8,6 +8,7 @@
 #   scripts/rotate-secret.sh GITHUB_CLIENT_SECRET
 #   scripts/rotate-secret.sh GITHUB_TOKEN        # optional: https://github.com/settings/tokens (no scopes)
 #   scripts/rotate-secret.sh SESSION_SECRET      # generated; signs everyone out
+#   scripts/rotate-secret.sh DATA_ENCRYPTION_KEY # generated; the GitHub App must be registered again
 #
 # Rotate = create the new key at the provider, run this, check it reports ready, then delete the
 # old key at the provider.
@@ -16,15 +17,15 @@ cd "$(dirname "$0")/.."
 
 name="${1:-}"
 case "$name" in
-  CHAT_API_KEY | EMBEDDING_API_KEY | OPENAI_API_KEY | GITHUB_CLIENT_SECRET | GITHUB_TOKEN | SESSION_SECRET) ;;
+  CHAT_API_KEY | EMBEDDING_API_KEY | OPENAI_API_KEY | GITHUB_CLIENT_SECRET | GITHUB_TOKEN | SESSION_SECRET | DATA_ENCRYPTION_KEY) ;;
   *)
-    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac
 [ -f .env ] || { echo "No .env here; copy .env.example first." >&2; exit 1; }
 
-if [ "$name" = SESSION_SECRET ]; then
+if [ "$name" = SESSION_SECRET ] || [ "$name" = DATA_ENCRYPTION_KEY ]; then
   value="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
 else
   read -rsp "Paste the new $name (input hidden), then Enter: " value
@@ -71,5 +72,10 @@ fi
 echo "$ready"
 case "$ready" in
   *'"model_provider":false'*) echo "The model provider check failed: the new key may be wrong." >&2; exit 1 ;;
-  *) echo "Ready. Now delete the old key at the provider." ;;
+  *)
+    case "$name" in
+      SESSION_SECRET | DATA_ENCRYPTION_KEY) echo "Ready." ;;
+      *) echo "Ready. Now delete the old key at the provider." ;;
+    esac
+    ;;
 esac

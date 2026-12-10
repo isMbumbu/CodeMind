@@ -17,6 +17,7 @@ import { ArchitectureView } from "../components/ArchitectureView";
 import { ChangeRiskView } from "../components/ChangeRiskView";
 import { ImpactView, type ImpactMode } from "../components/ImpactView";
 import { OverviewView } from "../components/OverviewView";
+import { GitHubAccess } from "../components/GitHubAccess";
 import { SettingsView } from "../components/SettingsView";
 import { StatusBar } from "../components/StatusBar";
 import { Sidebar, type View } from "../components/Sidebar";
@@ -93,6 +94,19 @@ export default function Home() {
     const problem = params.get("auth_error");
     if (problem) {
       setActionError(problem);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    // Coming back from creating, installing or connecting the GitHub App: open its panel.
+    const app = params.get("github_app");
+    if (app) {
+      if (app === "error") {
+        setActionError(params.get("github_app_error") ?? "Connecting GitHub failed.");
+      } else if (app === "none") {
+        setActionError(
+          "GitHub reported no installation of the App for your account. Install it on GitHub first.",
+        );
+      }
+      setView("settings");
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, []);
@@ -433,6 +447,7 @@ export default function Home() {
           selected={selected}
           onSelectRepo={selectRepo}
           onIndex={indexRepository}
+          onOpenPrivate={() => navigate("settings")}
           switcherOpen={switcherOpen}
           setSwitcherOpen={setSwitcherOpen}
           view={view}
@@ -566,6 +581,17 @@ export default function Home() {
             <SettingsView
               connection={connection}
               repos={repos}
+              githubAccess={
+                <GitHubAccess
+                  signedIn={!!session.me?.user}
+                  onAdded={(repository) =>
+                    void run(async () => {
+                      selectRepo(repository.id);
+                      setView("overview");
+                    })
+                  }
+                />
+              }
               onDelete={deleteRepo}
               onClearConversations={() => {
                 if (

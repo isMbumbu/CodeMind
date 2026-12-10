@@ -5631,3 +5631,105 @@ body.is-resizing iframe {
     flex-direction: column;
   }
 }
+
+/* ---- Private & organization repositories (GitHub App) ---- */
+.tag-private {
+  gap: 3px;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.hint-error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.gh-access .gh-privacy {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 4px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.gh-access .gh-privacy svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.gh-step {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.gh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gh-installs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+.gh-install {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+.gh-search {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.gh-repos {
+  display: grid;
+  max-height: 340px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.gh-repos li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--border);
+}
+.gh-repos li:first-child {
+  border-top: none;
+}
+.gh-repo-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.popover-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+}
