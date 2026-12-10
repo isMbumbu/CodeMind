@@ -175,7 +175,13 @@ export interface Me {
 }
 
 /** Machine-readable reasons the API refuses a request, so the UI can respond to each. */
-export type ErrorCode = "login_required" | "daily_limit";
+export type ErrorCode =
+  | "login_required"
+  | "daily_limit"
+  | "rate_limited"
+  | "busy"
+  | "repository_limit"
+  | "private_hosted_model";
 
 export class ApiError extends Error {
   constructor(

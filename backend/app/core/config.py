@@ -145,6 +145,8 @@ class Settings(BaseSettings):
         "embedding_base_url",
         "embedding_tokens_per_minute",
         "embedding_requests_per_minute",
+        "rate_limits_enabled",
+        "expose_docs",
         mode="before",
     )
     @classmethod

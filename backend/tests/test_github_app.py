@@ -479,3 +479,31 @@ def test_clone_credentials_never_reach_the_command_line() -> None:
     assert env["GIT_CONFIG_KEY_0"] == "http.https://github.com/.extraheader"
     assert "ghs_secret" not in env["GIT_CONFIG_VALUE_0"]  # base64 inside a basic-auth header
     assert _token_env(None) == {}
+
+
+def test_anyone_who_signs_in_can_connect_their_own_organization(
+    browser: TestClient, server: FakeGitHubServer, fetcher: LocalFetcher
+) -> None:
+    """A hosted instance: the owner registered the App once; any other GitHub user installs it on
+    their own account or organization and uses everything, without being an admin."""
+    sign_in(browser, "code-me")
+    _register(browser)
+    eve = new_browser()
+    sign_in(eve, "code-eve")
+    status = eve.get("/api/github-app/status").json()
+    assert status["configured"] and not status["can_register"] and status["install_url"]
+
+    landed = _install(eve, server, "oauth-eve", (8, "eve", [202]))  # eve installed it on acme-org
+
+    assert "github_app=connected" in landed
+    choices = eve.get("/api/github-app/repositories").json()["repositories"]
+    assert [(c["full_name"], c["private"]) for c in choices] == [("acme-org/payments", True)]
+    added = eve.post(
+        "/api/github-app/repositories", json={"installation_id": 202, "full_name": "acme-org/payments"}
+    )
+    assert added.status_code == 202, added.text
+    repo_id = added.json()["repository"]["id"]
+    assert eve.get(f"/api/repositories/{repo_id}").json()["status"] == "ready"
+    assert eve.get(f"/api/repositories/{repo_id}/graph").status_code == 200
+    # The owner of the server cannot see eve's private repository either.
+    assert browser.get(f"/api/repositories/{repo_id}").status_code == 404
