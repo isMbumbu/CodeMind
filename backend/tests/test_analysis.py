@@ -323,3 +323,42 @@ def test_packages_resolve_without_init_files() -> None:
     assert "route:GET /api/orders" in graph.routes
     assert ("file:svc/app/main.py", "file:svc/app/api/orders.py") in edges(graph, "imports")
     assert not any(p.endswith("__init__.py") for p in graph.files)
+
+
+def test_inherited_methods_and_super_calls_resolve_through_base_classes() -> None:
+    graph = analyze(
+        {
+            "pkg/base.py": "class Serializer:\n    def load_payload(self, p):\n        return p\n",
+            "pkg/timed.py": "from pkg.base import Serializer\n"
+            "class Timed(Serializer):\n    def loads(self, s):\n        return self.load_payload(s)\n",
+            "pkg/url.py": "from pkg.base import Serializer\n"
+            "class Url(Serializer[str]):\n    def load_payload(self, p):\n        return super().load_payload(p)\n",
+            "web/shapes.ts": "class Shape { area() { return 0 } }\n"
+            "export class Square extends Shape { area() { return super.area() } describe() { return this.area() } }\n",
+        }
+    )
+    calls = edges(graph, "calls")
+    assert ("sym:pkg/timed.py#Timed.loads", "sym:pkg/base.py#Serializer.load_payload") in calls
+    assert ("sym:pkg/url.py#Url.load_payload", "sym:pkg/base.py#Serializer.load_payload") in calls
+    assert ("sym:web/shapes.ts#Square.area", "sym:web/shapes.ts#Shape.area") in calls
+    # this.area() in Square is Square's own override, not the base method.
+    assert ("sym:web/shapes.ts#Square.describe", "sym:web/shapes.ts#Square.area") in calls
+    assert ("sym:web/shapes.ts#Square.describe", "sym:web/shapes.ts#Shape.area") not in calls
+
+
+def test_functions_in_a_named_object_literal_are_methods_of_it() -> None:
+    graph = analyze(
+        {
+            "lib/api.ts": "async function request(p: string) { return fetch(p) }\n"
+            "export const api = {\n  graph: (id: string) => request(`/g/${id}`),\n  meta() { return request('/m') },\n"
+            "} satisfies Record<string, unknown>\n"
+            "export const settings = { retries: 3 }\n",
+            "ui/Page.tsx": "import { api } from '../lib/api'\nexport function Page() { api.meta(); return null }\n",
+        }
+    )
+    assert {"sym:lib/api.ts#api", "sym:lib/api.ts#api.graph", "sym:lib/api.ts#api.meta"} <= set(graph.symbols)
+    assert "sym:lib/api.ts#settings" not in graph.symbols  # data, not a namespace of functions
+    calls = edges(graph, "calls")
+    assert ("sym:ui/Page.tsx#Page", "sym:lib/api.ts#api.meta") in calls
+    assert ("sym:lib/api.ts#api.graph", "sym:lib/api.ts#request") in calls
+    assert ("sym:ui/Page.tsx#Page", "sym:lib/api.ts#api.graph") not in calls
