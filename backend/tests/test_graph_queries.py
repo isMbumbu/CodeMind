@@ -125,3 +125,57 @@ def test_find_nodes_ranks_exact_names_first(index: GraphIndex) -> None:
 
 def test_answer_key_is_valid_json() -> None:
     assert json.loads((FIXTURE.parent / "farmshop_expected.json").read_text())["impact"]
+
+
+def test_api_tests_reach_handlers_through_the_test_client() -> None:
+    graph = analyze(
+        {
+            "app/main.py": "app = FastAPI()\n@app.get('/items/{item_id}')\ndef read_item(item_id):\n    return load(item_id)\n"
+            "def load(item_id):\n    return {}\n",
+            "app/jobs.py": "from app.main import load\ndef nightly():\n    load(1)\n",
+            "tests/test_api.py": "def test_read(client):\n    assert client.get(f'/items/{42}').status_code == 200\n"
+            "def test_missing(client):\n    client.get('/nope')\n",
+        }
+    )
+    index = GraphIndex(graph)
+    # load() is called by nightly(), and reached by a test through GET /items/{item_id}.
+    assert untested_with_callers(index) == []
+    result = impact(index, "sym:app/main.py#load")
+    assert [(t.test_file, t.covers, t.confidence) for t in result.tests] == [
+        ("tests/test_api.py", "route:GET /items/{item_id}", "inferred")
+    ]
+    assert result.frontend_callers == []  # a test's request is a test, not a caller
+    assert graph.unmatched_requests == []  # tests request missing routes on purpose
+
+
+def test_framework_registered_and_tooling_code_is_not_called_unused() -> None:
+    graph = analyze(
+        {
+            "app/worker.py": "@signals.worker_ready.connect\ndef on_ready(**kw):\n    pass\ndef orphan():\n    pass\n",
+            "migrations/versions/0001_init.py": "def upgrade():\n    pass\ndef downgrade():\n    pass\n",
+            "web/vitest.setup.ts": "export function install() {}\n",
+        }
+    )
+    assert possibly_unused(GraphIndex(graph)) == ["sym:app/worker.py#orphan"]
+
+
+def test_nested_definitions_are_reached_through_their_parent() -> None:
+    graph = analyze(
+        {
+            "web/useThing.ts": "export function useThing() {\n  const update = () => helper()\n  update()\n}\nexport function helper() {}\n",
+            "web/other.ts": "import { helper } from './useThing'\nexport function other() { helper() }\n",
+            "web/useThing.test.ts": "import { useThing } from './useThing'\ntest('x', () => useThing())\n",
+        }
+    )
+    assert untested_with_callers(GraphIndex(graph)) == []
+
+
+def test_code_run_when_a_test_imports_a_module_is_reached() -> None:
+    graph = analyze(
+        {
+            "app/main.py": "def create_app():\n    return configure()\ndef configure():\n    return 1\napp = create_app()\n",
+            "app/cli.py": "from app.main import create_app\ndef run():\n    create_app()\n",
+            "tests/conftest.py": "from app.main import app\n",
+        }
+    )
+    assert untested_with_callers(GraphIndex(graph)) == []

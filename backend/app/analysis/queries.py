@@ -7,6 +7,7 @@ language's rules, "inferred" when any step was a URL match or a unique-name gues
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -20,6 +21,11 @@ DEPENDENCY_KINDS = frozenset({"calls", "references", "renders", "inherits", "use
 TRACE_KINDS = frozenset(
     {"calls", "renders", "uses_model", "http_request", "handles", "external_call", "reads_env", "contains"}
 )
+# Run by tooling by convention (migration upgrade/downgrade), never called from the code.
+TOOLING_DIR = re.compile(r"(^|/)(migrations|alembic)/")
+# How a test reaches code: what it calls, nested definitions of what it calls, and what that calls.
+REACH_KINDS = frozenset({"calls", "renders", "uses_model", "contains"})
+MODULE_REACH_KINDS = frozenset({"imports", "calls"})  # module-level calls run on import
 MAX_IMPACT_DEPTH = 3
 MAX_RESULTS = 200
 MAX_TRACE_NODES = 120
@@ -103,9 +109,10 @@ class ImpactNode:
 @dataclass(frozen=True)
 class CoveringTest:
     test_file: str
-    covers: str  # the impacted definition the test calls
+    covers: str  # the impacted definition the test calls, or the route it requests
     direct: bool  # covers the target itself
     evidence: Evidence
+    confidence: Confidence = "confirmed"  # inferred: the test requests a route matched by URL
 
 
 @dataclass
@@ -179,7 +186,17 @@ def impact(index: GraphIndex, target: str, max_depth: int = MAX_IMPACT_DEPTH) ->
     callers: dict[str, ImpactNode] = {}
     for route_key, route in routes.items():
         for edge in index.incoming.get(route_key, []):
-            if edge.kind == "http_request" and edge.source not in callers:
+            if edge.kind == "http_request" and is_test_path(edge.path):
+                result.tests.append(
+                    CoveringTest(
+                        edge.path,
+                        route_key,
+                        False,
+                        _evidence(edge),
+                        _weaker(route.confidence, edge.confidence),
+                    )
+                )
+            elif edge.kind == "http_request" and edge.source not in callers:
                 callers[edge.source] = ImpactNode(
                     edge.source, 0, _weaker(route.confidence, edge.confidence), route_key, _evidence(edge)
                 )
@@ -193,8 +210,11 @@ def impact(index: GraphIndex, target: str, max_depth: int = MAX_IMPACT_DEPTH) ->
                 covered.add(key)
                 result.tests.append(CoveringTest(edge.source[5:], key, key in seed_set, _evidence(edge)))
     result.tests.sort(key=lambda t: (not t.direct, t.test_file, t.covers))
+    reached = reached_by_tests(index)
     result.untested_dependents = sorted(
-        n.key for n in found.values() if n.depth == 1 and n.key.startswith("sym:") and n.key not in covered
+        n.key
+        for n in found.values()
+        if n.depth == 1 and n.key.startswith("sym:") and n.key not in covered and n.key not in reached
     )
 
     result.side_effects = [
@@ -329,7 +349,9 @@ def possibly_unused(index: GraphIndex) -> list[str]:
     for key, (path, symbol) in graph.symbols.items():
         if symbol.kind not in ("function", "class", "model") or symbol.parent:
             continue
-        if is_test_path(path) or path in entry_files or key in handlers:
+        if is_test_path(path) or TOOLING_DIR.search(path) or path in entry_files or key in handlers:
+            continue
+        if symbol.decorators:  # possibly registered with a framework that calls it
             continue
         name = symbol.name
         if name.startswith("__") or name in ("main", "default"):
@@ -343,29 +365,40 @@ def possibly_unused(index: GraphIndex) -> list[str]:
     return sorted(out)
 
 
-def untested_with_callers(index: GraphIndex) -> list[str]:
-    """Definitions other code calls that no test reaches, directly or through what it calls.
-
-    A test "reaches" a definition when the test calls it, or calls something that (transitively,
-    by confirmed calls) calls it."""
+def reached_by_tests(index: GraphIndex) -> set[str]:
+    """Definitions some test reaches: those a test calls, the handlers of routes a test requests
+    (matched by URL), code that runs when a test imports a module (module-level calls, through
+    the module's own imports), and everything those call, render or contain, transitively."""
     graph = index.graph
-    tested_directly = {e.target for e in graph.edges if e.kind == "tests"}
+    start = [e.target for e in graph.edges if e.kind == "tests"]
+    start.extend(file_key(p) for p in graph.files if is_test_path(p))
+    for e in graph.edges:
+        if e.kind == "http_request" and is_test_path(e.path):
+            start.extend(h.target for h in index.outgoing.get(e.target, []) if h.kind == "handles")
     reached: set[str] = set()
-    stack = list(tested_directly)
+    stack = start
     while stack:
         node = stack.pop()
         if node in reached:
             continue
         reached.add(node)
-        for e in index.outgoing.get(node, []):
-            if e.kind in ("calls", "renders", "uses_model") and e.confidence == "confirmed":
-                stack.append(e.target)
+        # From a module: what importing it runs. From a definition: what calling it runs.
+        kinds = MODULE_REACH_KINDS if node.startswith("file:") else REACH_KINDS
+        stack.extend(e.target for e in index.outgoing.get(node, []) if e.kind in kinds)
+    return reached
+
+
+def untested_with_callers(index: GraphIndex) -> list[str]:
+    """Functions and methods other (non-test) code calls that no test reaches (see reached_by_tests)."""
+    graph = index.graph
+    reached = reached_by_tests(index)
     out = []
     for key, (path, symbol) in graph.symbols.items():
-        if is_test_path(path) or symbol.kind not in ("function", "method") or key in reached:
+        if is_test_path(path) or TOOLING_DIR.search(path) or symbol.kind not in ("function", "method"):
             continue
-        callers = [e for e in index.incoming.get(key, []) if e.kind == "calls" and not is_test_path(e.path)]
-        if callers:
+        if key in reached:
+            continue
+        if any(e.kind == "calls" and not is_test_path(e.path) for e in index.incoming.get(key, [])):
             out.append(key)
     return sorted(out)
 

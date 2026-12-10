@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 # Bump when an analyzer's output changes, so facts stored for unchanged files are re-extracted.
-ANALYZER_VERSION = "facts-v1"
+ANALYZER_VERSION = "facts-v2"  # v2: decorators on definitions; test-client requests
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,9 @@ class Symbol:
     exported: bool = True  # public API of the file (Python: no leading underscore; TS: `export`)
     parent: str | None = None  # qualname of the enclosing class or function
     doc: str | None = None  # first line of the docstring
+    # Dotted names of decorators (Python). A decorated function may be registered with and called
+    # by a framework (signal handlers, tasks, CLI commands), which static analysis cannot see.
+    decorators: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -152,7 +155,7 @@ class FileFacts:
         return cls(
             path=data["path"],
             language=data["language"],
-            symbols=[Symbol(**s) for s in data["symbols"]],
+            symbols=[Symbol(**{**s, "decorators": tuple(s.get("decorators", ()))}) for s in data["symbols"]],
             imports=[Import(**{**i, "names": tuple(tuple(n) for n in i["names"])}) for i in data["imports"]],
             calls=[Call(**c) for c in data["calls"]],
             routes=[Route(**r) for r in data["routes"]],

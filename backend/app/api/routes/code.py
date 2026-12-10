@@ -114,7 +114,8 @@ def graph_summary(
     repo, index = _index(db, viewer, repository_id)
     graph = index.graph
     kinds = Counter(e.kind for e in graph.edges if e.kind != "contains")
-    callers = Counter(e.target for e in graph.edges if e.kind == "http_request")
+    callers = Counter(e.target for e in graph.edges if e.kind == "http_request" and not is_test_path(e.path))
+    tested_routes = {e.target for e in graph.edges if e.kind == "http_request" and is_test_path(e.path)}
     files_total = db.scalar(
         select(func.count()).select_from(SourceFile).where(SourceFile.snapshot_id == repo.active_snapshot_id)
     )
@@ -146,6 +147,7 @@ def graph_summary(
                 line=r.line,
                 handler=describe(index, r.handler) if r.handler else None,
                 callers=callers[r.key],
+                tested=r.key in tested_routes,
             )
             for r in sorted(graph.routes.values(), key=lambda r: (r.path, r.method))
         ],
@@ -196,6 +198,7 @@ def change_impact(
                 covers=describe(index, t.covers),
                 direct=t.direct,
                 evidence=_evidence(t.evidence),
+                confidence=t.confidence,
             )
             for t in result.tests
         ],

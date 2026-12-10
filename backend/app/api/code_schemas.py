@@ -39,9 +39,10 @@ class ImpactNodeOut(BaseModel):
 
 class CoveringTestOut(BaseModel):
     test_file: str
-    covers: NodeOut
+    covers: NodeOut = Field(description="The definition the test calls, or the route it requests")
     direct: bool
     evidence: EvidenceOut
+    confidence: Confidence
 
 
 class SideEffectOut(BaseModel):
@@ -94,6 +95,7 @@ class RouteOut(BaseModel):
     line: int
     handler: NodeOut | None
     callers: int = Field(description="Frontend functions matched to this route (inferred)")
+    tested: bool = Field(description="A test requests this route (matched by URL)")
 
 
 class GraphSummaryOut(BaseModel):

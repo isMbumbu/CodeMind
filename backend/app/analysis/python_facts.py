@@ -76,6 +76,23 @@ def _annotation_target(node: ast.AST) -> str | None:
     return node.id if isinstance(node, ast.Name) else None
 
 
+def _decorator_names(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> tuple[str, ...]:
+    names = []
+    for decorator in node.decorator_list:
+        target = decorator.func if isinstance(decorator, ast.Call) else decorator
+        name = dotted(target)
+        if name:
+            names.append(name)
+    return tuple(names)
+
+
+def _is_test_client(holder: str) -> bool:
+    """`client`, `test_client`, `api_client`, `self.client`: the conventional names of a test client
+    (FastAPI/Starlette TestClient, Flask's test_client, Django's Client)."""
+    last = holder.rsplit(".", 1)[-1]
+    return last == "client" or last.endswith("_client")
+
+
 class _Extractor(ast.NodeVisitor):
     def __init__(self, facts: FileFacts, module_names: set[str], constants: dict[str, str]) -> None:
         self.facts = facts
@@ -138,6 +155,7 @@ class _Extractor(ast.NodeVisitor):
                 exported=not node.name.startswith("_"),
                 parent=self.caller,
                 doc=doc.splitlines()[0] if doc else None,
+                decorators=_decorator_names(node),
             )
         )
         for decorator in node.decorator_list:
@@ -198,6 +216,7 @@ class _Extractor(ast.NodeVisitor):
                 exported=not node.name.startswith("_"),
                 parent=self.caller,
                 doc=doc.splitlines()[0] if doc else None,
+                decorators=_decorator_names(node),
             )
         )
         if orm:
@@ -305,6 +324,13 @@ class _Extractor(ast.NodeVisitor):
             if url is not None:
                 self.facts.http_calls.append(
                     HttpCall(self.caller, self.http_aliases[root], method, url, node.lineno)
+                )
+        # Test clients: client.post("/api/x") in tests requests the app's own routes.
+        elif rest and _is_test_client(callee.rsplit(".", 1)[0]) and verb in HTTP_METHODS and node.args:
+            url = _template(node.args[0], self.constants)
+            if url is not None and url.startswith("/"):
+                self.facts.http_calls.append(
+                    HttpCall(self.caller, "testclient", verb.upper(), url, node.lineno)
                 )
         # Environment: os.getenv("X"), os.environ.get("X"), getenv("X")
         getenv = callee in ("os.getenv", "os.environ.get", "getenv", "environ.get")

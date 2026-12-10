@@ -48,6 +48,7 @@ COMMON_METHODS = {
 }  # fmt: skip
 TEST_PATH = re.compile(
     r"(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]+\.py$|_test\.py$|\.(test|spec)\.[jt]sx?$"
+    r"|(^|/)conftest\.py$|(^|/)(vitest|jest)\.setup\.[cm]?[jt]sx?$|(^|/)setupTests\.[jt]sx?$"
 )
 PARAM = re.compile(r"^(\{.*\}|:.+|\[.+\])$")
 
@@ -689,6 +690,8 @@ class _Linker:
                     request.line,
                     f"{request.method} {request.url}",
                 )
+        elif request.client == "testclient":
+            pass  # tests request missing routes on purpose (404 checks)
         elif request.client != "wrapper" or target_path.startswith("/api"):
             self.graph.unmatched_requests.append(
                 UnmatchedRequest(source, request.method, target_path, path, request.line, request.client)
