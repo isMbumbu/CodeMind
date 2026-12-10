@@ -8,7 +8,8 @@ const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono", display: 
 
 export const metadata: Metadata = {
   title: "CodeMind",
-  description: "Ask grounded questions about a GitHub repository and get answers with line-level citations.",
+  description:
+    "Architecture intelligence and change-risk analysis for GitHub repositories: what a pull request affects, which tests reach it, and what may break.",
 };
 
 export const viewport: Viewport = { themeColor: "#0c0e0f", colorScheme: "dark" };

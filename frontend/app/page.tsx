@@ -14,6 +14,7 @@ import {
 import { FileView } from "../components/FileView";
 import { Icon } from "../components/Icon";
 import { ArchitectureView } from "../components/ArchitectureView";
+import { ChangeRiskView } from "../components/ChangeRiskView";
 import { ImpactView, type ImpactMode } from "../components/ImpactView";
 import { OverviewView } from "../components/OverviewView";
 import { SettingsView } from "../components/SettingsView";
@@ -320,6 +321,7 @@ export default function Home() {
     architecture: "Architecture",
     workspace: "AI Workspace",
     impact: "Change Impact",
+    changes: "Change Risk",
     file: openFile?.path.split("/").pop() ?? "File",
     settings: "Settings",
   };
@@ -348,6 +350,12 @@ export default function Home() {
       label: "Go to AI workspace",
       icon: "chat",
       run: () => navigate("workspace"),
+    },
+    {
+      id: "changes",
+      label: "Analyse a pull request",
+      icon: "shield",
+      run: () => navigate("changes"),
     },
     {
       id: "settings",
@@ -501,7 +509,7 @@ export default function Home() {
             />
           )}
 
-          {(view === "architecture" || view === "impact") && !selected && (
+          {(view === "architecture" || view === "impact" || view === "changes") && !selected && (
             <OverviewView
               repo={null}
               loaded={loaded}
@@ -544,6 +552,13 @@ export default function Home() {
                 openPath(p, line ? { start: line, end: line } : null)
               }
               onAsk={prefill}
+            />
+          )}
+
+          {view === "changes" && selected && (
+            <ChangeRiskView
+              repo={selected}
+              onOpenFile={(p, line) => openPath(p, line ? { start: line, end: line } : null)}
             />
           )}
 

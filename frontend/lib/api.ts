@@ -261,6 +261,89 @@ export interface GraphSummary {
   imports: [string, string][];
 }
 
+export type RiskLevel = "high" | "medium" | "low";
+
+/** What to analyse: a pull request of the repository, or two commits, branches or tags. */
+export type ChangeTarget = { pull_request: number } | { base: string; head: string };
+
+export interface ChangedFile {
+  path: string;
+  status: "added" | "modified" | "removed" | "renamed";
+  previous_path: string | null;
+  additions: number;
+  deletions: number;
+  /** Definitions were extracted (a language CodeMind analyses). */
+  analysed: boolean;
+  test: boolean;
+}
+
+export interface ChangedSymbol {
+  /** At head; at base for removed definitions. */
+  node: CodeNode;
+  change: "added" | "modified" | "removed";
+  lines_changed: number;
+  signature_before: string | null;
+  signature_after: string | null;
+  signature_changed: boolean;
+  dependents: number;
+  direct_dependents: ImpactNode[];
+  routes: string[];
+  tests: CoveringTest[];
+  /** Some test reaches it: directly, or through callers, routes or imports. */
+  covered: boolean;
+  /** Direct dependents in files the change does not touch (removed or re-signed definitions). */
+  stale_callers: ImpactNode[];
+}
+
+export interface RouteChange {
+  key: string;
+  method: string;
+  path: string;
+  file: string;
+  line: number;
+  change: "added" | "removed" | "handler_changed" | "reaches_changed";
+  via: string | null;
+  callers: ImpactNode[];
+}
+
+export interface Risk {
+  level: RiskLevel;
+  kind: string;
+  message: string;
+  nodes: CodeNode[];
+  evidence: Evidence[];
+}
+
+/** A pull request or commit range analysed against the indexed snapshot. */
+export interface ChangeReport {
+  kind: "pull_request" | "compare";
+  number: number | null;
+  title: string | null;
+  url: string;
+  /** The merge base the diff is relative to. */
+  base_sha: string;
+  head_sha: string;
+  /** The indexed commit that files outside the change are read at. */
+  indexed_sha: string | null;
+  /** The highest risk found; null when no rule matched. */
+  level: RiskLevel | null;
+  additions: number;
+  deletions: number;
+  files: ChangedFile[];
+  symbols: ChangedSymbol[];
+  module_changes: Record<string, number>;
+  routes: RouteChange[];
+  frontend_callers: ImpactNode[];
+  dependents: ImpactNode[];
+  tests_changed: string[];
+  /** Keys of changed code no test reaches (not tests, types or migrations). */
+  untested: string[];
+  new_env: { name: string; evidence: Evidence }[];
+  risks: Risk[];
+  notes: string[];
+  markdown: string;
+}
+
 export const LOGIN_URL = `${API_URL}/api/auth/github/login`;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -324,6 +407,11 @@ export const api = {
     request<CodeNode[]>(`/api/repositories/${id}/graph/search?q=${encodeURIComponent(q)}`),
   impact: (id: string, target: string) =>
     request<Impact>(`/api/repositories/${id}/impact?target=${encodeURIComponent(target)}`),
+  analyzeChange: (id: string, target: ChangeTarget) =>
+    request<ChangeReport>(`/api/repositories/${id}/changes`, {
+      method: "POST",
+      body: JSON.stringify(target),
+    }),
   trace: (id: string, start: string) =>
     request<Trace>(`/api/repositories/${id}/trace?start=${encodeURIComponent(start)}`),
   // Readiness answers 503 with a body when degraded, so read it directly.

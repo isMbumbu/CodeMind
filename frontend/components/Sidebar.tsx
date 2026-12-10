@@ -12,7 +12,7 @@ import { FileExplorer } from "./FileExplorer";
 import { Icon, type IconName } from "./Icon";
 import { Skeleton, StateDot } from "./ui";
 
-export type View = "overview" | "architecture" | "workspace" | "impact" | "file" | "settings";
+export type View = "overview" | "architecture" | "workspace" | "impact" | "changes" | "file" | "settings";
 
 interface Props {
   repos: Repository[];
@@ -40,6 +40,7 @@ const NAV: { view: Exclude<View, "file">; label: string; icon: IconName }[] = [
   { view: "architecture", label: "Architecture", icon: "graph" },
   { view: "workspace", label: "AI Workspace", icon: "chat" },
   { view: "impact", label: "Change Impact", icon: "impact" },
+  { view: "changes", label: "Change Risk", icon: "shield" },
   { view: "settings", label: "Settings", icon: "settings" },
 ];
 
