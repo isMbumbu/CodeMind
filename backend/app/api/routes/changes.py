@@ -19,19 +19,21 @@ from app.api.change_schemas import (
     RouteChangeOut,
 )
 from app.api.code_schemas import CoveringTestOut, NodeOut
-from app.api.deps import readable_repository, require_user
+from app.api.deps import rate_limit, readable_repository, require_user
 from app.api.graph_out import describe, evidence_out, impact_node_out
 from app.auth.service import Viewer
 from app.changes.analysis import ChangeReport
 from app.changes.github import GitHubClient, GitHubError
 from app.changes.service import ChangeAnalysis, analyze_remote_change
 from app.core.config import Settings, get_settings
-from app.core.providers import get_installation_tokens
+from app.core.providers import get_installation_tokens, get_rate_limiter
+from app.core.ratelimit import RateLimiter
 from app.db.session import get_db
 from app.github_app.api import GitHubAppError
 from app.github_app.crypto import SecretBoxError
 from app.github_app.service import AppNotConfigured, InstallationTokens, InstallationUnavailable
 
+CHANGE_LOCK_SECONDS = 180  # longer than any analysis; released as soon as one ends
 router = APIRouter(tags=["change analysis"])
 
 MAX_DIRECT = 20
@@ -45,7 +47,11 @@ def get_github(settings: Settings = Depends(get_settings)) -> Iterator[GitHubCli
         client.close()
 
 
-@router.post("/repositories/{repository_id}/changes", response_model=ChangeReportOut)
+@router.post(
+    "/repositories/{repository_id}/changes",
+    response_model=ChangeReportOut,
+    dependencies=[Depends(rate_limit("change_reports"))],
+)
 def analyze_changes(
     repository_id: uuid.UUID,
     request: ChangeRequest,
@@ -54,6 +60,7 @@ def analyze_changes(
     github: GitHubClient = Depends(get_github),
     settings: Settings = Depends(get_settings),
     tokens: InstallationTokens | None = Depends(get_installation_tokens),
+    limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> ChangeReportOut:
     """Analyse a pull request of the repository, or a comparison of two commits, branches or tags,
     against the repository's indexed snapshot. Signed-in users only (when sign-in is on): each
@@ -69,19 +76,34 @@ def analyze_changes(
             github = github.with_token(tokens.for_repository(db, repo) or "")
         except (InstallationUnavailable, AppNotConfigured, SecretBoxError, GitHubAppError) as exc:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
-    try:
-        analysis = analyze_remote_change(
-            db,
-            repo,
-            repo.active_snapshot_id,
-            github,
-            pull_request=request.pull_request,
-            base=request.base,
-            head=request.head,
-            max_files=settings.change_max_files,
+    # One report at a time per user: each runs for up to a minute and spends GitHub's rate limit.
+    lock = settings.limits_enabled and not viewer.admin and not viewer.local
+    if lock and not limiter.acquire("change_report", viewer.subject, ttl_seconds=CHANGE_LOCK_SECONDS):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            {
+                "code": "busy",
+                "message": "A change report of yours is still running. Try again when it finishes.",
+            },
+            headers={"Retry-After": "10"},
         )
-    except GitHubError as exc:
-        raise HTTPException(exc.status, exc.message) from exc
+    try:
+        try:
+            analysis = analyze_remote_change(
+                db,
+                repo,
+                repo.active_snapshot_id,
+                github,
+                pull_request=request.pull_request,
+                base=request.base,
+                head=request.head,
+                max_files=settings.change_max_files,
+            )
+        except GitHubError as exc:
+            raise HTTPException(exc.status, exc.message) from exc
+    finally:
+        if lock:
+            limiter.release("change_report", viewer.subject)
     out = to_out(analysis)
     out.markdown = render(out, repo.source_url)
     return out

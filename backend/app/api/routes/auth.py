@@ -14,6 +14,7 @@ from app.api.deps import (
     STATE_COOKIE,
     get_github_oauth,
     get_viewer,
+    ip_limit,
     set_cookie,
 )
 from app.auth.github import GitHubAuthError, GitHubOAuth
@@ -77,7 +78,7 @@ def me(
     )
 
 
-@router.get("/github/login")
+@router.get("/github/login", dependencies=[Depends(ip_limit("sign_ins"))])
 def github_login(
     settings: Settings = Depends(get_settings), github: GitHubOAuth = Depends(get_github_oauth)
 ) -> RedirectResponse:
@@ -94,7 +95,7 @@ def github_login(
     return response
 
 
-@router.get("/github/callback")
+@router.get("/github/callback", dependencies=[Depends(ip_limit("sign_ins"))])
 def github_callback(
     request: Request,
     code: str = "",

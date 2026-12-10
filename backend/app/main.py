@@ -2,14 +2,16 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable
 
-from fastapi import FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.deps import request_limit
 from app.api.routes import auth, changes, chat, code, files, github_app, health, meta, repositories
 from app.core.config import get_settings
 from app.core.logging import configure_logging, request_id_var
 from app.core.providers import ConfigurationError
+from app.core.security import SecurityMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +19,14 @@ logger = logging.getLogger(__name__)
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
-    app = FastAPI(title=settings.app_name, version="0.2.0")
+    docs = settings.docs_enabled
+    app = FastAPI(
+        title=settings.app_name,
+        version="0.2.0",
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -25,7 +34,14 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Content-Type", "X-Request-ID"],
-        expose_headers=["X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
+    )
+    # Added last, so it runs first: size, origin and headers apply to every response, CORS included.
+    app.add_middleware(
+        SecurityMiddleware,
+        allowed_origins=settings.allowed_origins,
+        max_request_bytes=settings.max_request_bytes,
+        hsts=settings.production,
     )
 
     @app.middleware("http")
@@ -52,14 +68,9 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=503, content={"detail": str(exc)})
 
     app.include_router(health.router)
-    app.include_router(auth.router, prefix="/api")
-    app.include_router(repositories.router, prefix="/api")
-    app.include_router(chat.router, prefix="/api")
-    app.include_router(files.router, prefix="/api")
-    app.include_router(code.router, prefix="/api")
-    app.include_router(changes.router, prefix="/api")
-    app.include_router(github_app.router, prefix="/api")
-    app.include_router(meta.router, prefix="/api")
+    limited = [Depends(request_limit)]  # every /api request, before any database work
+    for module in (auth, repositories, chat, files, code, changes, github_app, meta):
+        app.include_router(module.router, prefix="/api", dependencies=limited)
     return app
 
 

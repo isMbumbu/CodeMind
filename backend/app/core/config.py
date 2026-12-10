@@ -81,8 +81,20 @@ class Settings(BaseSettings):
     # Where the browser lands after signing in, and the API's own public URL (OAuth callback).
     frontend_url: str = "http://localhost:3000"
     public_api_url: str = "http://localhost:8000"
-    # Set on deployments served over HTTPS so cookies are only sent over TLS.
+    # Set on deployments served over HTTPS so cookies are only sent over TLS (required when
+    # PUBLIC_API_URL is https).
     cookie_secure: bool = False
+    # "lax" when the frontend and API share a site (localhost, or app.example.com + api.example.com).
+    # "none" only if they are on different sites; it needs COOKIE_SECURE, and the API's Origin check
+    # then carries the CSRF protection alone.
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    # Reverse proxies (addresses or CIDR ranges) whose X-Forwarded-For is believed. Empty: the
+    # connection's address is the client's, and X-Forwarded-For is ignored.
+    trusted_proxies: list[str] = []
+    # Largest request body accepted (bytes).
+    max_request_bytes: int = Field(default=256_000, ge=1_000)
+    # Interactive API docs (/docs, /redoc, /openapi.json). Default: on locally, off in production.
+    expose_docs: bool | None = None
     session_days: int = Field(default=30, ge=1, le=365)
     # Questions an anonymous visitor can ask in total before signing in (demo repositories only).
     anon_free_questions: int = Field(default=2, ge=0)
@@ -90,8 +102,21 @@ class Settings(BaseSettings):
     anon_questions_per_ip_per_day: int = Field(default=10, ge=0)
     # Questions a signed-in user can ask per rolling 24 hours (protects the shared model quota).
     user_daily_questions: int = Field(default=30, ge=1)
-    # The owner(s): unlimited questions, and may re-index and delete demo repositories.
+    # The owner(s): unlimited questions, exempt from rate limits, manage demo repositories and the
+    # GitHub App. ADMIN_GITHUB_IDS (GitHub's permanent numeric user ids) is the safe form: a login can
+    # be renamed and then claimed by someone else. When ids are set, logins are ignored.
+    admin_github_ids: list[int] = []
     admin_github_logins: list[str] = []
+
+    # Rate limits (on by default when sign-in is on). Per signed-in user, or per IP address for
+    # visitors. Admins are exempt. Exceeding one answers 429 with Retry-After.
+    rate_limits_enabled: bool | None = None
+    rate_limit_requests_per_minute: int = Field(default=300, ge=1)  # every API request
+    rate_limit_sign_ins_per_minute: int = Field(default=20, ge=1)  # per IP address
+    rate_limit_questions_per_minute: int = Field(default=10, ge=1)
+    rate_limit_indexing_per_hour: int = Field(default=20, ge=1)  # adding and re-indexing
+    rate_limit_change_reports_per_hour: int = Field(default=30, ge=1)
+    max_repositories_per_user: int = Field(default=25, ge=1)
 
     # Change analysis reads pull requests and files from GitHub. Without a token GitHub allows 60 API
     # requests an hour per IP address; a token with no scopes raises that to 5,000. Never commit it.
@@ -136,6 +161,18 @@ class Settings(BaseSettings):
                 "GITHUB_CLIENT_ID is set: GITHUB_CLIENT_SECRET and a SESSION_SECRET of at least"
                 " 32 characters are required too"
             )
+        if self.cookie_samesite == "none" and not self.cookie_secure:
+            raise ValueError("COOKIE_SAMESITE=none requires COOKIE_SECURE=true")
+        if self.production:
+            problems = []
+            if not self.cookie_secure:
+                problems.append("COOKIE_SECURE=true")
+            if not self.frontend_url.startswith("https://"):
+                problems.append("an https FRONTEND_URL")
+            if self.auth_enabled and len(self.session_secret) < 32:
+                problems.append("a SESSION_SECRET of at least 32 characters")
+            if problems:
+                raise ValueError("PUBLIC_API_URL is https (production): set " + ", ".join(problems))
         if self.embedding_dimensions is None and self.embedding_model not in KNOWN_EMBEDDING_DIMENSIONS:
             raise ValueError(
                 f"Unknown embedding model {self.embedding_model!r}: set EMBEDDING_DIMENSIONS explicitly"
@@ -145,6 +182,29 @@ class Settings(BaseSettings):
     @property
     def auth_enabled(self) -> bool:
         return bool(self.github_client_id)
+
+    @property
+    def production(self) -> bool:
+        """Served on a public HTTPS address: unsafe settings are refused at start-up."""
+        return self.public_api_url.startswith("https://")
+
+    @property
+    def docs_enabled(self) -> bool:
+        return self.expose_docs if self.expose_docs is not None else not self.production
+
+    @property
+    def limits_enabled(self) -> bool:
+        return self.rate_limits_enabled if self.rate_limits_enabled is not None else self.auth_enabled
+
+    @property
+    def allowed_origins(self) -> list[str]:
+        """Sites that may send state-changing requests: the frontend, and the API itself (docs)."""
+        return [*self.cors_origins, self.frontend_url, self.public_api_url]
+
+    def is_admin(self, github_id: int, login: str) -> bool:
+        if self.admin_github_ids:
+            return github_id in self.admin_github_ids
+        return login.lower() in {a.lower() for a in self.admin_github_logins}
 
     @property
     def github_app_enabled(self) -> bool:

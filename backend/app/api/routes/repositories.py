@@ -2,10 +2,10 @@ import logging
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_viewer, readable_repository, require_user
+from app.api.deps import get_viewer, rate_limit, readable_repository, require_user
 from app.api.schemas import CreateRepositoryRequest, IndexingAccepted, JobOut, RepositoryOut, SnapshotOut
 from app.auth.service import Viewer
 from app.core.config import Settings, get_settings
@@ -32,7 +32,7 @@ def _latest_job(db: Session, repository_id: uuid.UUID) -> IndexJob | None:
 def repo_out(db: Session, repo: Repository, viewer: Viewer, settings: Settings) -> RepositoryOut:
     out = RepositoryOut.model_validate(repo)
     out.is_demo = repo.owner_id is None and not viewer.local
-    out.can_manage = viewer.can_manage(repo, settings.admin_github_logins)
+    out.can_manage = viewer.can_manage(repo)
     out.answers_available = not repo.private or settings.chat_is_local
     job = _latest_job(db, repo.id)
     out.latest_job = JobOut.model_validate(job) if job else None
@@ -41,9 +41,28 @@ def repo_out(db: Session, repo: Repository, viewer: Viewer, settings: Settings) 
     return out
 
 
+def check_repository_cap(db: Session, viewer: Viewer, settings: Settings) -> None:
+    """Indexing costs storage and compute: each user may keep MAX_REPOSITORIES_PER_USER (admins
+    and local mode excepted). Re-indexing an existing repository is not affected."""
+    if viewer.user is None or viewer.admin or viewer.local:
+        return
+    owned = db.scalar(
+        select(func.count()).select_from(Repository).where(Repository.owner_id == viewer.user.id)
+    )
+    if (owned or 0) >= settings.max_repositories_per_user:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            {
+                "code": "repository_limit",
+                "message": f"You have {owned} repositories, the most an account can keep."
+                " Delete one to add another.",
+            },
+        )
+
+
 def _manageable(db: Session, viewer: Viewer, settings: Settings, repository_id: uuid.UUID) -> Repository:
     repo = readable_repository(db, viewer, repository_id)
-    if not viewer.can_manage(repo, settings.admin_github_logins):
+    if not viewer.can_manage(repo):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the repository's owner can change it.")
     return repo
 
@@ -68,7 +87,12 @@ def start_indexing(db: Session, repo: Repository, dispatcher: JobDispatcher) -> 
     return job
 
 
-@router.post("/repositories", status_code=status.HTTP_202_ACCEPTED, response_model=IndexingAccepted)
+@router.post(
+    "/repositories",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=IndexingAccepted,
+    dependencies=[Depends(rate_limit("indexing"))],
+)
 def create_repository(
     request: CreateRepositoryRequest,
     db: Session = Depends(get_db),
@@ -86,6 +110,7 @@ def create_repository(
     owner_filter = Repository.owner_id == owner_id if owner_id else Repository.owner_id.is_(None)
     repo = db.scalars(select(Repository).where(Repository.full_name == ref.full_name, owner_filter)).first()
     if repo is None:
+        check_repository_cap(db, viewer, settings)
         repo = Repository(owner_id=owner_id, full_name=ref.full_name, name=ref.name, source_url=ref.html_url)
         db.add(repo)
         db.commit()
@@ -139,6 +164,7 @@ def list_snapshots(
     "/repositories/{repository_id}/reindex",
     status_code=status.HTTP_202_ACCEPTED,
     response_model=IndexingAccepted,
+    dependencies=[Depends(rate_limit("indexing"))],
 )
 def reindex_repository(
     repository_id: uuid.UUID,

@@ -9,6 +9,7 @@ from qdrant_client import QdrantClient
 
 from app.answering.llm import OpenAIChatModel
 from app.core.config import get_settings
+from app.core.ratelimit import RateLimiter, RedisRateLimiter
 from app.embeddings.openai_embedder import OpenAIEmbedder
 from app.github_app.api import GitHubAppApi
 from app.github_app.crypto import SecretBox
@@ -120,3 +121,9 @@ def get_installation_tokens() -> InstallationTokens | None:
     if not settings.github_app_enabled:
         return None
     return InstallationTokens(GitHubAppApi(), SecretBox(settings.data_encryption_key))
+
+
+@lru_cache
+def get_rate_limiter() -> RateLimiter:
+    """Shared by every API process through Redis."""
+    return RedisRateLimiter(get_settings().redis_url)
