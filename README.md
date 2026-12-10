@@ -23,9 +23,19 @@ paths, line ranges, and GitHub permalinks.
   and deletion.
 - **PostgreSQL as the source of truth.** It stores files and chunks at the indexed commit. Qdrant
   is a derived index scoped by `repository_id` (see [ADR 0002](docs/decisions/0002-postgres-source-of-truth.md)).
-- **Grounded Q&A.** Answers come from vector search plus a prompt-grounded answer. When nothing
-  relevant is found, CodeMind says so without calling the model. Citations link to the exact lines
-  on GitHub.
+- **Grounded Q&A.** Answers come from hybrid search: vector and keyword (BM25) results are fused by
+  reciprocal rank. If a question names a definition, the code graph adds its code and callers. The
+  answer is then written from those excerpts. When nothing relevant is found, CodeMind says so
+  without calling the model. Citations link to the exact lines on GitHub. See
+  [ADR 0008](docs/decisions/0008-hybrid-retrieval-and-evaluation.md).
+- **Measured, not claimed.** A labelled evaluation (37 retrieval questions and 30 graph targets on
+  two pinned repositories) measures each search method and the code graph. On it:
+  - hybrid search found more answers than vector-only search, and ranked them higher;
+  - keyword-only search found 1–2 more answers than hybrid;
+  - naming a definition put a relevant excerpt first in all 9 such questions;
+  - the graph's caller lists had 92–100% precision.
+
+  The sets are small; [results, failures and caveats](docs/evaluation/README.md).
 - **Code intelligence from static analysis.** Python (`ast`) and JavaScript/TypeScript
   (Tree-sitter) files are parsed into definitions, imports, calls, renders, routes, HTTP requests,
   models and environment reads. These are linked into a graph per indexed commit, with frontend
@@ -180,8 +190,9 @@ settings:
   different models are not comparable. Switching models means re-indexing.
 - `CHUNK_LINES`, `CHUNK_OVERLAP`, `CHUNK_MAX_TOKENS`
 - Safety limits: `MAX_FILE_BYTES`, `MAX_FILES`, `MAX_CHUNKS`
-- Retrieval: `RETRIEVAL_TOP_K`, `MIN_RELEVANCE_SCORE`. The threshold has not been calibrated yet;
-  it will be measured once the evaluation harness exists. `ANSWER_CONTEXT_TOKENS` (default 4,500)
+- Retrieval: `RETRIEVAL_METHOD` (`hybrid`, the default, or `semantic`), `RETRIEVAL_TOP_K`,
+  `MIN_RELEVANCE_SCORE`. The threshold is not calibrated: the evaluation has measured methods, not
+  thresholds. `ANSWER_CONTEXT_TOKENS` (default 4,500)
   caps the excerpts sent with a question, to stay within free chat tiers' request limits.
 
 ## Commit snapshots and incremental indexing
@@ -218,12 +229,12 @@ See [ADR 0006](docs/decisions/0006-identity-and-quotas.md).
 ## Known limitations
 
 - Public GitHub repositories only (private repositories arrive with the GitHub App).
-- Retrieval is vector search, or keyword search while vectors are being built. They are not yet
-  fused (hybrid). Chunks are line windows rather than functions or classes.
+- Chunks are line windows rather than functions or classes. Plain reciprocal rank fusion can drop
+  a result that only one method ranked first; this happened on 2 of 37 evaluation questions.
 - Citations list every chunk that was retrieved. The answer's inline references are not yet
   verified against them.
-- No retrieval or answer-quality numbers are published yet, because the evaluation harness does not
-  exist yet.
+- The evaluation measures retrieval and the graph, not answers. Answer quality (citation validity,
+  refusals) is not measured yet. The labelled sets are small and were labelled by one author.
 - Static analysis does not see dynamic dispatch, dependency injection, reflection or code that
   frameworks call by registration. Method calls on values of unknown type are linked only when the
   method name is unique in the repository (marked inferred). Only Python, JavaScript and
@@ -238,8 +249,10 @@ See [ADR 0006](docs/decisions/0006-identity-and-quotas.md).
 2. **Agent:** OpenAI tool calling over `search_code`, `read_file`, `find_symbol`, `find_references`
    and `get_dependencies`; citation verification; an "insufficient evidence" fallback; architecture,
    flow tracing, bug analysis and test generation modes.
-3. **Evaluation:** a labelled question set on pinned repositories, measuring retrieval recall@k and
-   MRR, citation validity and refusal accuracy. Only measured results will be reported here.
+3. **Evaluation:** retrieval (hit@k, recall@k, MRR) and graph precision and recall are measured
+   ([results](docs/evaluation/README.md)). Next: a second reviewer for the labels, larger
+   repositories, and answer-level checks (citation validity, refusals). Only measured results are
+   reported here.
 4. **Launch:** authentication and data isolation, rate limits, frontend components, CI, and the
    full stack in Compose.
 

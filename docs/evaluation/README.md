@@ -1,0 +1,136 @@
+# Evaluation: retrieval and the code graph
+
+First run: 2026-12-10. Raw results are in [`results/`](results/). The datasets are in
+[`backend/app/evaluation/datasets/`](../../backend/app/evaluation/datasets/).
+
+These numbers come from small, hand-labelled sets: 37 retrieval questions and 30 graph targets
+across two repositories. One question moves a repository's hit rate by 5–6 points. Read
+differences of that size as ties.
+
+## What is measured
+
+**Retrieval.** For each question, each method returns what chat would send to the model: at most
+k = 8 excerpts within the 4,500-token excerpt budget. The methods are:
+
+| Method | What it is |
+|---|---|
+| keyword | BM25 over chunks, with identifier-aware tokenization |
+| semantic | vector search with `nomic-embed-text` (Ollama), relevance threshold 0.25 (chat's default before 2026-12-10) |
+| hybrid | both, fused by reciprocal rank (chat's default from 2026-12-10) |
+| hybrid+graph | hybrid, plus the code graph's excerpts for definitions the question names (what chat sends) |
+
+The metrics are:
+
+- **Found (hit@8):** the share of questions with at least one relevant excerpt.
+- **Recall@8:** the share of labelled locations covered.
+- **MRR@8:** the mean of 1 / rank of the first relevant excerpt.
+- **Random:** the hit@8 a random ranking would get, given how many chunks overlap the labels.
+
+An excerpt is relevant if it overlaps a labelled line range in the same file.
+
+**The graph.** For each target definition, the graph's direct dependents (callers and
+references outside tests) are compared with the hand-labelled ones, giving micro-averaged
+precision and recall.
+
+**Labels.**
+- Written by Claude (the AI assistant that built the feature) by reading the source at the pinned
+  commit, before running any method on the questions.
+- Not yet reviewed by a second person. Review is the most useful next step for these numbers.
+- The rules are in each dataset file. One matters below: a call inside an anonymous function or an
+  object-literal method belongs to the nearest *named* definition around it.
+
+**Questions not used for tuning.** No setting, prompt or algorithm was changed after seeing these
+results. One change was made to the harness itself, before recording: the token budget was at
+first applied only to hybrid+graph, which made the methods incomparable. It now applies to every
+method.
+
+## Results
+
+### pallets/itsdangerous @ `672971d`
+
+67 chunks, so random retrieval already finds an answer 21% of the time.
+
+| Questions | Method | Found | Recall@8 | MRR@8 |
+|---|---|---|---|---|
+| All 17 | keyword | **17/17 (1.00)** | **0.97** | 0.66 |
+| | semantic | 14/17 (0.82) | 0.79 | 0.50 |
+| | hybrid | 15/17 (0.88) | 0.85 | 0.63 |
+| | hybrid+graph | 15/17 (0.88) | 0.85 | **0.76** |
+| 12 concept | keyword / semantic / hybrid | 1.00 / 0.83 / 0.83 | 0.96 / 0.79 / 0.79 | 0.63 / 0.51 / 0.67 |
+| 5 named | keyword / semantic / hybrid / +graph | 1.00 / 0.80 / 1.00 / 1.00 | 1.00 / 0.80 / 1.00 / 1.00 | 0.72 / 0.47 / 0.55 / **1.00** |
+
+Graph: 10 targets. Precision **1.00** (18 of 18) and recall **0.90** (18 of 20).
+
+### ismbumbu/codemind @ `02fb288`
+
+210 chunks; random retrieval finds an answer 6% of the time.
+
+| Questions | Method | Found | Recall@8 | MRR@8 |
+|---|---|---|---|---|
+| All 20 | keyword | **19/20 (0.95)** | **0.90** | 0.67 |
+| | semantic | 17/20 (0.85) | 0.80 | 0.57 |
+| | hybrid | 18/20 (0.90) | 0.88 | 0.70 |
+| | hybrid+graph | 18/20 (0.90) | 0.88 | **0.77** |
+| 16 concept | keyword / semantic / hybrid | 0.94 / 0.88 / 0.88 | 0.88 / 0.81 / 0.84 | 0.64 / 0.59 / 0.71 |
+| 4 named | keyword / semantic / hybrid / +graph | 1.00 / 0.75 / 1.00 / 1.00 | 1.00 / 0.75 / 1.00 / 1.00 | 0.80 / 0.50 / 0.66 / **1.00** |
+
+Graph: 20 targets. Precision **0.92** (22 of 24) and recall **0.92** (22 of 24).
+
+## What the results say
+
+1. **Hybrid is better than the vector-only search chat used before.** On both repositories it
+   found more answers (+1 question each) and ranked them higher (MRR +0.13). That justifies
+   switching the default from semantic to hybrid.
+2. **Keyword search alone found the most answers on both repositories.** It found 1–2 more than
+   hybrid. Two of hybrid's misses (c03, c06) were ranked first by one of the two methods and lost
+   in fusion; see the failures below. Hybrid ranked the answer higher on CodeMind (MRR 0.70 vs 0.67) and slightly lower on
+   itsdangerous (0.63 vs 0.66). With sets this small that is a tie. The embedding model added
+   little here: these are small repositories whose questions share words with the code.
+   - Whether vectors help on larger codebases, or on questions phrased unlike the code, is not
+     measured.
+   - Hybrid stays the default because it never did worse than vectors alone. Keyword-only is not
+     an option chat offers once vectors exist.
+3. **Naming a definition makes the graph put it first.** For all 9 named questions, hybrid+graph
+   ranked a relevant excerpt first (MRR 1.00, against 0.55–0.66 for hybrid). For questions in
+   plain words the graph adds nothing, by design, and the numbers are identical.
+4. **The graph's caller lists are mostly right.** It reported 42 dependents across both
+   repositories; 40 were correct, and it missed 4 of 44.
+
+### The failures, one by one
+
+Retrieval misses (no relevant excerpt in what chat would send):
+
+| Question | Missed by | Why |
+|---|---|---|
+| i02 "Are signatures compared in constant time…" | semantic, hybrid | The answer is `hmac.compare_digest` in a 5-line base-class method. Keyword search found it at rank 7; fusion pushed it out of the top 8, behind chunks both methods ranked moderately. |
+| i09 "How are older signers tried when loading…" | semantic, hybrid | Keyword search found it at rank 8 (`fallback`); the same fusion effect. |
+| c06 "What happens to an indexing job if the worker restarts…" | semantic, hybrid | Keyword search ranked it **first**, and fusion still dropped it. With RRF (k=60), a chunk in both candidate lists scores at least 2/(60+16), more than the 1/61 of a chunk only one method found, even at rank 1. This is a known weakness of plain reciprocal rank fusion. |
+| c03 "How is source code split into chunks?" | keyword, hybrid | The mirror case: vector search ranked it **first**, keyword search did not find it, and fusion dropped it for the same reason. |
+| i16, c18, c19 | semantic only | Found by keyword and by hybrid. |
+
+Graph misses and extras:
+
+| Target | Kind | Why |
+|---|---|---|
+| itsdangerous `Serializer.load_payload` | 2 missed | `TimedSerializer.loads` calls `self.load_payload`, which is inherited from `Serializer`, and `URLSafeSerializerMixin.load_payload` calls `super().load_payload`. The analyzer resolves `self.method` only within the class that defines it, and does not resolve `super()`. |
+| CodeMind `findSupportingCitation`, `refFromHref` | 2 missed, 2 extra | Called inside the `a()` method of an object literal in `AnswerBody`. The analyzer reports `AnswerBody.a` (a nested definition); the labels, written beforehand, say `AnswerBody`. Arguably a labelling-rule disagreement, but it is counted as an error because that is what the rules said. |
+
+## Next steps these results point to
+
+- **Keep a strong single-method hit.** Give each method's top result a guaranteed place in the
+  fused list, or use weighted fusion. This would have kept c03 and c06, but any change must be
+  measured on new questions, not these ones.
+- **Resolve inherited methods and `super()` calls** through in-repository base classes.
+- **Widen and review the labels.** Add a second reviewer, larger repositories, and questions
+  phrased unlike the code, which is where vectors should matter.
+- **Evaluate answers, not only excerpts.** Check citation validity and refusals. That requires
+  calling the chat model, so it costs quota; this harness deliberately does not.
+
+## Running it
+
+```bash
+docker compose exec -T api python -m app.evaluation.run app/evaluation/datasets/codemind.json > out.json
+```
+
+The repository must be indexed at the dataset's commit with complete vectors; the harness refuses
+otherwise. It calls no chat model and takes about 5 seconds per dataset.

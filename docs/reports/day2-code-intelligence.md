@@ -124,9 +124,9 @@ I have not checked all 24 by hand.
 - **Dynamic behaviour** (dependency injection, reflection, registries, string-built imports) is
   not visible. The UI says so next to every result, and "possibly unused" says to check before
   deleting.
-- **Precision and recall are not measured.** They are checked only against the answer key for one
-  fixture repository, plus the manual review above. Measuring them on several real repositories
-  belongs with the planned evaluation harness.
+- **Graph precision and recall are now measured** on two real repositories (30 targets): 92–100%
+  precision and 90–92% recall. Misses come from inherited methods, `super()` calls and
+  object-literal methods. See [the evaluation](../evaluation/README.md).
 - **Graphs are not compared across commits yet.** Impact of a diff or pull request needs a graph
   diff between two snapshots. Both graphs are already stored.
 
@@ -135,5 +135,5 @@ I have not checked all 24 by hand.
 1. Object-literal methods as definitions (the coarse impact above).
 2. Pull-request impact: diff two snapshots' graphs, then run impact on the changed definitions.
 3. Symbol-aware chunking using the extracted definitions, so search excerpts align with functions.
-4. Evaluation: a labelled set of structural questions on pinned repositories, measuring graph
-   precision and recall, and retrieval with and without graph context.
+4. Done the same day: [evaluation](../evaluation/README.md) of retrieval methods, graph context and
+   graph precision and recall, plus hybrid retrieval ([ADR 0008](../decisions/0008-hybrid-retrieval-and-evaluation.md)).
