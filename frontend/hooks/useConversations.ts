@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type Citation, type RetrievalMethod } from "../lib/api";
+import { api, ApiError, type Citation, type ErrorCode, type RetrievalMethod } from "../lib/api";
 
 export type Message =
   | { id: string; role: "user"; text: string; at: string }
@@ -19,7 +19,7 @@ export type Message =
       /** Round-trip time of the request, measured in the browser. */
       ms?: number;
     }
-  | { id: string; role: "error"; text: string; question: string; at: string };
+  | { id: string; role: "error"; text: string; question: string; at: string; code?: ErrorCode };
 
 export interface Conversation {
   messages: Message[];
@@ -111,7 +111,8 @@ export function useConversations() {
         update(repoId, (c) => ({ messages: [...c.messages, reply], pending: false }));
       } catch (err) {
         const text = err instanceof Error ? err.message : "The question could not be answered.";
-        const failure: Message = { id: newId(), role: "error", text, question, at: now() };
+        const code = err instanceof ApiError ? err.code : undefined;
+        const failure: Message = { id: newId(), role: "error", text, question, at: now(), code };
         update(repoId, (c) => ({ messages: [...c.messages, failure], pending: false }));
       } finally {
         inFlight.current.delete(repoId);

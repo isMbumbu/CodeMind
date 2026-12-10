@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import type { Message } from "../hooks/useConversations";
 import { Icon } from "./Icon";
 import { RetrievalBadge } from "./RetrievalBadge";
+import { SignInCard } from "./SignIn";
 import { CopyButton, Skeleton } from "./ui";
 
 // The Markdown renderer and syntax highlighter are most of the page's JavaScript and are only
@@ -59,21 +60,30 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
             </article>
           );
         }
+        if (m.role === "error" && m.code === "login_required") {
+          return (
+            <article className="turn" key={m.id} id={messageAnchor(m.id)}>
+              <SignInCard title="Sign in to keep asking" message={m.text} />
+            </article>
+          );
+        }
         if (m.role === "error") {
           return (
             <article className="turn turn-out turn-error" key={m.id} id={messageAnchor(m.id)} role="alert">
               <header className="out-head">
                 <span className="out-tag err">
-                  <Icon name="alert" size={12} /> Could not answer
+                  <Icon name="alert" size={12} /> {m.code === "daily_limit" ? "Daily limit reached" : "Could not answer"}
                 </span>
                 <span className="out-meta">{time(m.at)}</span>
               </header>
               <div className="out-body err-text">{m.text}</div>
-              <footer className="out-foot">
-                <button type="button" className="btn btn-sm" onClick={() => onRetry(m.id)} disabled={pending}>
-                  <Icon name="retry" size={13} /> Retry
-                </button>
-              </footer>
+              {m.code !== "daily_limit" && (
+                <footer className="out-foot">
+                  <button type="button" className="btn btn-sm" onClick={() => onRetry(m.id)} disabled={pending}>
+                    <Icon name="retry" size={13} /> Retry
+                  </button>
+                </footer>
+              )}
             </article>
           );
         }

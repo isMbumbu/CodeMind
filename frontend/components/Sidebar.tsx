@@ -3,9 +3,11 @@
 import { useEffect, useRef } from "react";
 import type { Message } from "../hooks/useConversations";
 import type { FilesState } from "../hooks/useRepoFiles";
-import type { Repository } from "../lib/api";
+import type { Me, Repository } from "../lib/api";
+import { canIndex } from "../hooks/useSession";
 import { displayState, jobProgress } from "../lib/format";
 import { ConnectRepoForm } from "./ConnectRepoForm";
+import { AccountBox, SignInButton } from "./SignIn";
 import { FileExplorer } from "./FileExplorer";
 import { Icon, type IconName } from "./Icon";
 import { Skeleton, StateDot } from "./ui";
@@ -27,6 +29,8 @@ interface Props {
   onOpenFile: (path: string) => void;
   questions: Extract<Message, { role: "user" }>[];
   onJumpToMessage: (id: string) => void;
+  me: Me | null;
+  onLogout: () => void;
 }
 
 const STATE_TEXT = { ready: "Indexed", indexing: "Indexing", failed: "Failed", pending: "Pending" } as const;
@@ -39,7 +43,7 @@ const NAV: { view: Exclude<View, "file">; label: string; icon: IconName }[] = [
   { view: "settings", label: "Settings", icon: "settings" },
 ];
 
-function RepoSwitcher({ repos, loaded, selected, onSelectRepo, onIndex, switcherOpen, setSwitcherOpen }: Props) {
+function RepoSwitcher({ repos, loaded, selected, onSelectRepo, onIndex, switcherOpen, setSwitcherOpen, me }: Props) {
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -103,6 +107,7 @@ function RepoSwitcher({ repos, loaded, selected, onSelectRepo, onIndex, switcher
                     >
                       <StateDot state={s} />
                       <span className="repo-option-name">{repo.full_name}</span>
+                      {repo.is_demo && <span className="tag">demo</span>}
                       <span className="repo-option-meta">
                         {s === "indexing" && repo.latest_job ? `${jobProgress(repo.latest_job)}%` : STATE_TEXT[s]}
                       </span>
@@ -113,15 +118,24 @@ function RepoSwitcher({ repos, loaded, selected, onSelectRepo, onIndex, switcher
             </ul>
           )}
           <div className="popover-foot">
-            <span className="popover-label">Index a public GitHub repository</span>
-            <ConnectRepoForm
-              onSubmit={async (url) => {
-                const ok = await onIndex(url);
-                if (ok) setSwitcherOpen(false);
-                return ok;
-              }}
-              autoFocus={repos.length === 0}
-            />
+            {canIndex(me) ? (
+              <>
+                <span className="popover-label">Index a public GitHub repository</span>
+                <ConnectRepoForm
+                  onSubmit={async (url) => {
+                    const ok = await onIndex(url);
+                    if (ok) setSwitcherOpen(false);
+                    return ok;
+                  }}
+                  autoFocus={repos.length === 0}
+                />
+              </>
+            ) : (
+              <div className="popover-signin">
+                <span className="popover-label">Sign in to index your own repositories</span>
+                <SignInButton compact />
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -198,6 +212,7 @@ export function Sidebar(props: Props) {
           </ul>
         )}
       </div>
+      <AccountBox me={props.me} onLogout={props.onLogout} />
     </nav>
   );
 }

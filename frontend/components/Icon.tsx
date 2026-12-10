@@ -29,6 +29,7 @@ const PATHS = {
   ),
   chevronRight: <path d="m9.5 6 6 6-6 6" />,
   arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
+  logout: <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" />,
   graph: (
     <>
       <circle cx="6" cy="6" r="2.25" />

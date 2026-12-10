@@ -19,6 +19,7 @@ import { useMeta } from "../hooks/useMeta";
 import { useReadiness } from "../hooks/useReadiness";
 import { useRepoFiles } from "../hooks/useRepoFiles";
 import { useRepositories } from "../hooks/useRepositories";
+import { SessionContext, useSession } from "../hooks/useSession";
 import { api, type Repository } from "../lib/api";
 import { canAsk, displayState } from "../lib/format";
 
@@ -34,6 +35,7 @@ export default function Home() {
   const connection = useReadiness();
   const meta = useMeta();
   const conversations = useConversations();
+  const session = useSession();
 
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [view, setView] = useState<View>("workspace");
@@ -49,6 +51,16 @@ export default function Home() {
   const [impactTarget, setImpactTarget] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+
+  // Coming back from GitHub with a sign-in problem: show it once, then tidy the address bar.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const problem = params.get("auth_error");
+    if (problem) {
+      setActionError(problem);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   // Restore the last repository, and open the context panel by default on wide screens.
   useEffect(() => {
@@ -128,7 +140,16 @@ export default function Home() {
     if (!repoId) return;
     setDrafts((d) => ({ ...d, [repoId]: "" }));
     setFocus(null);
-    void conversations.ask(repoId, question);
+    // Refresh the allowance shown in the sidebar once the API has counted the question.
+    void conversations.ask(repoId, question).then(() => session.refresh());
+  }
+
+  async function signOut() {
+    await run(async () => {
+      await session.logout();
+      setChosenId(null);
+      window.localStorage.removeItem(SELECTED_KEY);
+    });
   }
 
   function prefill(question: string) {
@@ -238,6 +259,7 @@ export default function Home() {
   const error = actionError ?? loadError;
 
   return (
+    <SessionContext.Provider value={session.me}>
     <div className={`app ${panelOpen ? "panel-open" : ""} ${sidebarOpen ? "sidebar-open" : ""}`}>
       <Sidebar
         repos={repos}
@@ -254,6 +276,8 @@ export default function Home() {
         onOpenFile={(path) => openPath(path)}
         questions={questions}
         onJumpToMessage={jumpToMessage}
+        me={session.me}
+        onLogout={() => void signOut()}
       />
       <button type="button" className="scrim sidebar-scrim" aria-label="Close sidebar" tabIndex={-1} onClick={() => setSidebarOpen(false)} />
 
@@ -446,5 +470,6 @@ export default function Home() {
         onOpenFile={(p) => openPath(p)}
       />
     </div>
+    </SessionContext.Provider>
   );
 }

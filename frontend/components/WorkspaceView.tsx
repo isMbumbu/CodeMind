@@ -7,6 +7,8 @@ import { exampleQuestions, type QuestionGroup } from "../lib/analysis";
 import { isActive, type Repository } from "../lib/api";
 import { displayState, jobLabel, jobProgress, searchMode } from "../lib/format";
 import { Composer } from "./Composer";
+import { SignInCard } from "./SignIn";
+import { needsSignIn, useMe } from "../hooks/useSession";
 import { Icon } from "./Icon";
 import { Thread } from "./Thread";
 import { Kbd } from "./ui";
@@ -81,8 +83,11 @@ function SearchStatus({ repo }: { repo: Repository }) {
 /** The AI workspace: an orienting empty state, then the conversation and the composer. */
 export function WorkspaceView(props: Props) {
   const { repo, files, conversation, draft, composerRef } = props;
+  const me = useMe();
   const mode = searchMode(repo);
-  const askable = mode !== "none";
+  const locked = needsSignIn(me);
+  const askable = mode !== "none" && !locked;
+  const usage = me?.usage;
   const examples = useExampleQuestions(files);
   const groups = (["Understand", "Assess", "Change"] as const).map((g) => ({
     group: g,
@@ -120,6 +125,18 @@ export function WorkspaceView(props: Props) {
 
             <SearchStatus repo={repo} />
 
+            {locked && (
+              <SignInCard
+                title="Sign in to keep asking"
+                message={`You've used your ${usage?.limit ?? ""} free questions. Sign in with GitHub to keep asking and to index your own repositories.`.replace("  ", " ")}
+              />
+            )}
+            {!locked && usage?.plan === "anonymous" && usage.remaining !== null && (
+              <p className="ws-allowance">
+                {usage.remaining} free question{usage.remaining === 1 ? "" : "s"} left without signing in.
+              </p>
+            )}
+
             {askable && (
               <div className="ws-examples" aria-label="Example questions">
                 {groups
@@ -140,7 +157,7 @@ export function WorkspaceView(props: Props) {
               </div>
             )}
 
-            {!askable && (
+            {mode === "none" && (
               <button type="button" className="btn" onClick={props.onOpenOverview}>
                 <Icon name="overview" size={14} /> View indexing progress
               </button>
@@ -169,6 +186,9 @@ export function WorkspaceView(props: Props) {
             <Icon name="search" size={12} /> Keyword search until semantic search is ready
           </p>
         )}
+        {!empty && locked && (
+          <p className="composer-note">{"You've used your free questions. Sign in with GitHub to keep asking."}</p>
+        )}
         <Composer
           inputRef={composerRef}
           value={draft}
@@ -176,7 +196,13 @@ export function WorkspaceView(props: Props) {
           onSubmit={() => props.onSend(draft)}
           disabled={!askable}
           pending={conversation.pending}
-          placeholder={askable ? `Ask about ${repo.full_name}…` : "Available as soon as the files are read"}
+          placeholder={
+            locked
+              ? "Sign in with GitHub to keep asking"
+              : askable
+                ? `Ask about ${repo.full_name}…`
+                : "Available as soon as the files are read"
+          }
           context={askable && commit ? `${repo.full_name} @ ${commit}` : undefined}
         />
         {conversation.messages.length > 0 && (

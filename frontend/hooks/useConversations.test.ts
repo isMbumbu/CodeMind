@@ -97,4 +97,18 @@ describe("useConversations retry and persistence", () => {
     const second = renderHook(() => useConversations());
     expect(second.result.current.get("repo-a").messages.map((m) => m.text)).toEqual(["Remember me?", "Persisted."]);
   });
+
+  it("keeps the API's error code so the thread can offer sign-in", async () => {
+    const { ApiError } = await import("../lib/api");
+    vi.spyOn(api, "ask").mockRejectedValueOnce(
+      new ApiError("You've used your 2 free questions.", 401, "login_required"),
+    );
+    const { result } = renderHook(() => useConversations());
+    await act(async () => {
+      await result.current.ask("repo-a", "Third question?");
+    });
+    const last = result.current.get("repo-a").messages.at(-1);
+    expect(last).toMatchObject({ role: "error", code: "login_required", text: "You've used your 2 free questions." });
+  });
 });
+

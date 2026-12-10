@@ -37,6 +37,10 @@ export interface Repository {
   active_snapshot_id?: string | null;
   /** How questions are answered now: keyword search while vectors are still being built. */
   search_mode?: SearchMode;
+  /** Readable by everyone; only admins can re-index or delete it. */
+  is_demo?: boolean;
+  /** Whether the viewer may re-index and delete it. */
+  can_manage?: boolean;
   latest_job: Job | null;
 }
 
@@ -105,26 +109,53 @@ export interface Readiness {
   checks: Record<string, boolean>;
 }
 
+export type Plan = "local" | "anonymous" | "user";
+
+/** Who is using the app, and how many questions they have left. */
+export interface Me {
+  auth_enabled: boolean;
+  user: { login: string; name: string | null; avatar_url: string | null } | null;
+  usage: { plan: Plan; used: number; limit: number | null; remaining: number | null; resets_at: string | null };
+  can_index: boolean;
+}
+
+/** Machine-readable reasons the API refuses a request, so the UI can respond to each. */
+export type ErrorCode = "login_required" | "daily_limit";
+
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: ErrorCode,
+  ) {
     super(message);
   }
 }
 
+export const LOGIN_URL = `${API_URL}/api/auth/github/login`;
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     ...init,
+    // The session and visitor cookies identify the user to the API (a different origin).
+    credentials: "include",
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     const detail = (body as { detail?: unknown } | null)?.detail;
+    if (detail && typeof detail === "object" && "message" in detail) {
+      const { message, code } = detail as { message: string; code?: ErrorCode };
+      throw new ApiError(message, response.status, code);
+    }
     throw new ApiError(typeof detail === "string" ? detail : `Request failed (${response.status})`, response.status);
   }
   return body as T;
 }
 
 export const api = {
+  me: () => request<Me>("/api/auth/me"),
+  logout: () => request<null>("/api/auth/logout", { method: "POST" }),
   listRepositories: () => request<Repository[]>("/api/repositories"),
   indexRepository: (url: string) =>
     request<{ repository: Repository; job: Job }>("/api/repositories", { method: "POST", body: JSON.stringify({ url }) }),

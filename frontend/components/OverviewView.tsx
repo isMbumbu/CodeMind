@@ -16,6 +16,8 @@ import { displayState, relativeTime, searchMode } from "../lib/format";
 import { languageBreakdown } from "../lib/tree";
 import { CodebaseMap } from "./CodebaseMap";
 import { ConnectRepoForm } from "./ConnectRepoForm";
+import { SignInCard } from "./SignIn";
+import { canIndex, useMe } from "../hooks/useSession";
 import { Icon } from "./Icon";
 import { Skeleton } from "./ui";
 
@@ -176,6 +178,7 @@ export function OverviewView({
   onAsk,
   onOpenModule,
 }: Props) {
+  const me = useMe();
   const loadedFiles = files.status === "loaded" ? files.files : null;
   const stack = useStack(repo?.id ?? null, loadedFiles);
   const snapshots = useSnapshots(repo?.id ?? null, repo?.indexed_at ?? null);
@@ -210,7 +213,14 @@ export function OverviewView({
             CodeMind indexes a public GitHub repository at its current commit. Every answer and analysis then points to
             the exact files and lines it is based on.
           </p>
-          <ConnectRepoForm onSubmit={onIndex} variant="hero" autoFocus />
+          {canIndex(me) ? (
+            <ConnectRepoForm onSubmit={onIndex} variant="hero" autoFocus />
+          ) : (
+            <SignInCard
+              title="Sign in to index a repository"
+              message="Anonymous visitors can ask about the demo repositories. Sign in with GitHub to index your own."
+            />
+          )}
         </div>
       </div>
     );
@@ -252,6 +262,11 @@ export function OverviewView({
                   <Icon name="commit" size={12} /> <code>{repo.commit_sha.slice(0, 7)}</code>
                 </span>
               )}
+              {repo.is_demo && (
+                <span className="tag" title="A demo repository: anyone can ask about it">
+                  demo
+                </span>
+              )}
               {repo.indexed_at && <span className="muted">indexed {relativeTime(repo.indexed_at)}</span>}
               <a href={repo.source_url} target="_blank" rel="noreferrer" className="ov-link">
                 <Icon name="github" size={13} /> GitHub
@@ -260,12 +275,16 @@ export function OverviewView({
           </div>
         </div>
         <div className="ov-actions">
-          <button type="button" className="btn btn-quiet" onClick={onDelete} disabled={state === "indexing"}>
-            <Icon name="trash" size={14} /> Delete
-          </button>
-          <button type="button" className="btn" onClick={onReindex} disabled={state === "indexing"}>
-            <Icon name="refresh" size={14} /> Re-index
-          </button>
+          {repo.can_manage !== false && (
+            <>
+              <button type="button" className="btn btn-quiet" onClick={onDelete} disabled={state === "indexing"}>
+                <Icon name="trash" size={14} /> Delete
+              </button>
+              <button type="button" className="btn" onClick={onReindex} disabled={state === "indexing"}>
+                <Icon name="refresh" size={14} /> Re-index
+              </button>
+            </>
+          )}
           <button type="button" className="btn btn-primary" onClick={onAsk} disabled={!hasIndex}>
             <Icon name="chat" size={14} /> Ask CodeMind
           </button>
