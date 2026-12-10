@@ -4,6 +4,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.analysis.service import graph_index
 from app.answering.llm import ChatModel, LLMError
 from app.answering.service import Turn, answer_question, retrieval_query
 from app.api.deps import get_viewer, readable_repository
@@ -14,6 +15,8 @@ from app.core.providers import get_chat_model, get_embedder, get_keyword_cache, 
 from app.db.models import Repository, Snapshot
 from app.db.session import get_db
 from app.embeddings.base import Embedder, EmbeddingError
+from app.ingestion.tokens import get_tokenizer
+from app.retrieval.graph_context import GraphContext, graph_context, merge
 from app.retrieval.keyword import KeywordIndexCache
 from app.retrieval.search import retrieve
 from app.vectorstore.qdrant_store import QdrantVectorStore
@@ -26,6 +29,16 @@ def permalink(repo: Repository, commit_sha: str, path: str, start: int, end: int
     if not commit_sha:
         return None
     return f"{repo.source_url}/blob/{commit_sha}/{quote(path)}#L{start}-L{end}"
+
+
+def _graph_context(db: Session, snapshot: Snapshot, question: str) -> GraphContext:
+    """Definitions the question names, from the code graph. Analysis is an addition to search:
+    if it fails, the question is answered from search alone."""
+    try:
+        return graph_context(db, graph_index(db, snapshot.id), snapshot.id, question)
+    except Exception:
+        logger.exception("Code graph unavailable for snapshot %s; answering from search only", snapshot.id)
+        return GraphContext()
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -67,7 +80,15 @@ def chat(
             top_k=settings.retrieval_top_k,
             min_score=settings.min_relevance_score,
         )
-        answer = answer_question(request.question, retrieval.chunks, chat_model, history)
+        graph = _graph_context(db, snapshot, request.question)
+        chunks = merge(
+            graph.chunks,
+            retrieval.chunks,
+            limit=settings.retrieval_top_k,
+            budget=settings.answer_context_tokens,
+            count=get_tokenizer(settings.chat_model).count,
+        )
+        answer = answer_question(request.question, chunks, chat_model, history, graph.facts)
     except (EmbeddingError, LLMError) as exc:
         release_question(db, usage_id)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc

@@ -93,6 +93,9 @@ class Settings(BaseSettings):
     # Retrieval. The threshold is uncalibrated until the retrieval evaluation runs.
     retrieval_top_k: int = Field(default=8, ge=1, le=50)
     min_relevance_score: float = Field(default=0.25, ge=0.0, le=1.0)
+    # Tokens of repository excerpts per answer. Free chat tiers cap a request's size (Groq's free
+    # tier: 8,000 tokens per minute, prompt and answer together), so excerpts stop at this budget.
+    answer_context_tokens: int = Field(default=4_500, ge=500)
 
     @field_validator(
         "embedding_dimensions",
