@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef } from "react";
 import type { Message } from "../hooks/useConversations";
 import { Icon } from "./Icon";
+import { RetrievalBadge } from "./RetrievalBadge";
+import { SignInCard } from "./SignIn";
 import { CopyButton, Skeleton } from "./ui";
 
 // The Markdown renderer and syntax highlighter are most of the page's JavaScript and are only
@@ -30,13 +32,22 @@ interface Props {
   onRetry: (errorId: string) => void;
 }
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const time = (iso: string) =>
+  new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 export function messageAnchor(id: string) {
   return `message-${id}`;
 }
 
-export function Thread({ messages, pending, activeMessageId, activeCitation, onCite, onShowSources, onRetry }: Props) {
+export function Thread({
+  messages,
+  pending,
+  activeMessageId,
+  activeCitation,
+  onCite,
+  onShowSources,
+  onRetry,
+}: Props) {
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -48,49 +59,98 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
   }, [messages.length, pending]);
 
   return (
-    <div className="thread" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation">
+    <div
+      className="thread"
+      role="log"
+      aria-live="polite"
+      aria-relevant="additions"
+      aria-label="Conversation"
+    >
       {messages.map((m) => {
         if (m.role === "user") {
           return (
-            <article className="turn turn-user" key={m.id} id={messageAnchor(m.id)} aria-label="Your question">
-              <span className="prompt" aria-hidden="true">
-                ❯
-              </span>
+            <article
+              className="turn turn-user"
+              key={m.id}
+              id={messageAnchor(m.id)}
+              aria-label="Your question"
+            >
               <div className="turn-q">{m.text}</div>
-              <span className="turn-time">{time(m.at)}</span>
+              <time className="turn-time" dateTime={m.at}>
+                {time(m.at)}
+              </time>
+            </article>
+          );
+        }
+        if (m.role === "error" && m.code === "login_required") {
+          return (
+            <article className="turn" key={m.id} id={messageAnchor(m.id)}>
+              <SignInCard title="Sign in to keep asking" message={m.text} />
             </article>
           );
         }
         if (m.role === "error") {
           return (
-            <article className="turn turn-out turn-error" key={m.id} id={messageAnchor(m.id)} role="alert">
+            <article
+              className="turn turn-out turn-error"
+              key={m.id}
+              id={messageAnchor(m.id)}
+              role="alert"
+            >
               <header className="out-head">
                 <span className="out-tag err">
-                  <Icon name="alert" size={12} /> error
+                  <Icon name="alert" size={12} />{" "}
+                  {m.code === "daily_limit"
+                    ? "Daily limit reached"
+                    : "Could not answer"}
                 </span>
                 <span className="out-meta">{time(m.at)}</span>
               </header>
               <div className="out-body err-text">{m.text}</div>
-              <footer className="out-foot">
-                <button type="button" className="btn btn-sm" onClick={() => onRetry(m.id)} disabled={pending}>
-                  <Icon name="retry" size={13} /> Retry
-                </button>
-              </footer>
+              {m.code !== "daily_limit" && (
+                <footer className="out-foot">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onRetry(m.id)}
+                    disabled={pending}
+                  >
+                    <Icon name="retry" size={13} /> Retry
+                  </button>
+                </footer>
+              )}
             </article>
           );
         }
         const active = m.id === activeMessageId;
         return (
-          <article className={`turn turn-out ${active ? "active" : ""}`} key={m.id} id={messageAnchor(m.id)} aria-label="Answer">
+          <article
+            className={`turn turn-out ${active ? "active" : ""}`}
+            key={m.id}
+            id={messageAnchor(m.id)}
+            aria-label="Answer"
+          >
             <header className="out-head">
               <span className="out-tag">
-                <Icon name="logo" size={12} /> answer
+                <span className="out-mark" aria-hidden="true">
+                  <Icon name="logo" size={11} />
+                </span>
+                CodeMind
               </span>
+              {m.retrieval && (
+                <RetrievalBadge
+                  method={m.retrieval}
+                  note={m.retrievalNote ?? null}
+                />
+              )}
               <span className="out-meta">
-                {m.citations.length} source{m.citations.length === 1 ? "" : "s"}
-                {m.ms !== undefined && <> · {(m.ms / 1000).toFixed(2)}s</>}
-                {m.commitSha && <> · @{m.commitSha.slice(0, 7)}</>}
-                <> · {time(m.at)}</>
+                {[
+                  m.ms !== undefined ? `${(m.ms / 1000).toFixed(1)}s` : null,
+                  m.commitSha ? m.commitSha.slice(0, 7) : null,
+                  time(m.at),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             </header>
             <div className="out-body">
@@ -106,14 +166,21 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
               {m.citations.length > 0 ? (
                 <button
                   type="button"
-                  className={`btn btn-sm ${active ? "btn-active" : ""}`}
+                  className={`sources-btn ${active ? "is-active" : ""}`}
                   onClick={() => onShowSources(m.id)}
                   aria-pressed={active}
                 >
-                  <Icon name="panel" size={13} /> Inspect sources
+                  <Icon name="panel" size={13} /> {m.citations.length} source
+                  {m.citations.length === 1 ? "" : "s"}
                 </button>
+              ) : m.offTopic ? (
+                <span className="out-meta">
+                  Outside this repository · not answered
+                </span>
               ) : (
-                <span className="out-meta">No excerpt passed the relevance threshold</span>
+                <span className="out-meta">
+                  No excerpt matched the question closely enough
+                </span>
               )}
               <CopyButton text={m.text} label="Copy answer" />
             </footer>
@@ -121,12 +188,18 @@ export function Thread({ messages, pending, activeMessageId, activeCitation, onC
         );
       })}
       {pending && (
-        <article className="turn turn-out running" aria-busy="true" aria-label="Answer in progress">
+        <article
+          className="turn turn-out running"
+          aria-busy="true"
+          aria-label="Answer in progress"
+        >
           <header className="out-head">
             <span className="out-tag">
-              <span className="spinner small" aria-hidden="true" /> running
+              <span className="spinner small" aria-hidden="true" /> Working
             </span>
-            <span className="out-meta">embedding question → vector search → drafting answer</span>
+            <span className="out-meta">
+              Searching the code, then drafting a cited answer
+            </span>
           </header>
           <div className="out-body answer-skeleton">
             <Skeleton width="88%" />

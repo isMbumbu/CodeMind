@@ -1,0 +1,29 @@
+# Embeddings from Google's Gemini API (free tier, key from https://aistudio.google.com/apikey),
+# chat from CHAT_BASE_URL (e.g. Groq). Set in .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.gemini.yml
+#   EMBEDDING_API_KEY=...   CHAT_BASE_URL=...   CHAT_API_KEY=...   CHAT_MODEL=...
+# The embedder paces itself under the free tier's per-minute quotas (override them below
+# if your project has higher limits).
+x-gemini-env: &gemini-env
+  EMBEDDING_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai/
+  EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+  EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+  EMBEDDING_DIMENSIONS: "768"
+  EMBEDDING_REQUEST_DIMENSIONS: "true"
+  EMBEDDING_DOCUMENT_PREFIX: ""
+  EMBEDDING_QUERY_PREFIX: ""
+  EMBEDDING_BATCH_SIZE: "100"
+  EMBEDDING_MAX_INPUT_TOKENS: "2048"
+  EMBEDDING_TOKENS_PER_MINUTE: ${EMBEDDING_TOKENS_PER_MINUTE:-30000}
+  EMBEDDING_REQUESTS_PER_MINUTE: ${EMBEDDING_REQUESTS_PER_MINUTE:-100}
+  CHAT_MODEL: ${CHAT_MODEL:-openai/gpt-oss-120b}
+  CHAT_BASE_URL: ${CHAT_BASE_URL:-}
+  CHAT_API_KEY: ${CHAT_API_KEY:-}
+  # Vectors from different models are not comparable: separate collection.
+  QDRANT_COLLECTION: code_chunks_gemini768
+
+services:
+  api:
+    environment: *gemini-env
+  worker:
+    environment: *gemini-env

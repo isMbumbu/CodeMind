@@ -61,4 +61,35 @@ describe("AnswerBody", () => {
     expect(container.querySelector(".hljs-keyword")?.textContent).toBe("def");
     expect(screen.getByRole("button", { name: "Copy code" })).toBeTruthy();
   });
+
+  it("renders a structured answer as labelled sections with working citation chips", async () => {
+    const onCite = vi.fn();
+    const text = [
+      "## Findings",
+      "- Passwords are hashed [src/app/auth.py:8-12].",
+      "## Recommendations",
+      "- Compare in constant time.",
+      "## Not shown in the excerpts",
+      "Session expiry.",
+    ].join("\n");
+    render(<AnswerBody messageId="m1" citations={citations} onCite={onCite} text={text} />);
+    for (const label of ["Findings", "Recommendations", "Not verified from the excerpts"]) {
+      expect(screen.getByRole("region", { name: label })).toBeTruthy();
+    }
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull(); // headings became section labels
+    await userEvent.click(screen.getByRole("button", { name: /auth\.py:8-12/ }));
+    expect(onCite).toHaveBeenCalledWith(0);
+  });
+
+  it("turns <br> written by the model into line breaks without rendering HTML", () => {
+    const { container } = render(
+      <AnswerBody messageId="m1" citations={[]} text={"| Layer | Role |\n|---|---|\n| Frontend | React<br>• Vite<br/>• Tailwind |"} />,
+    );
+    const cell = container.querySelectorAll("td")[1];
+    expect(cell.querySelectorAll("br")).toHaveLength(2);
+    expect(cell.textContent).toBe("React• Vite• Tailwind");
+    expect(container.textContent).not.toContain("<br");
+    expect(container.querySelector(".md-table table")).not.toBeNull();
+  });
 });
+

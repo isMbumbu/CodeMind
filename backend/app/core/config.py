@@ -33,6 +33,16 @@ class Settings(BaseSettings):
     embedding_model: str = "text-embedding-3-small"
     embedding_dimensions: int | None = None
     embedding_batch_size: int = Field(default=96, ge=1, le=2048)
+    # Optional separate API for embeddings (e.g. Gemini's OpenAI-compatible endpoint). When
+    # EMBEDDING_BASE_URL is empty, embeddings use OPENAI_BASE_URL / OPENAI_API_KEY.
+    embedding_base_url: str | None = None
+    embedding_api_key: str = ""
+    # Ask the model for EMBEDDING_DIMENSIONS-sized vectors (models with adjustable output size).
+    embedding_request_dimensions: bool = False
+    embedding_max_input_tokens: int = Field(default=8_191, ge=256)
+    # Free tiers meter tokens and requests per minute; the embedder paces itself under them.
+    embedding_tokens_per_minute: int | None = Field(default=None, ge=1_000)
+    embedding_requests_per_minute: int | None = Field(default=None, ge=1)
     chat_model: str = "gpt-4o-mini"
     # Optional separate API for chat, e.g. a free hosted model (Groq, Gemini) while embeddings stay
     # local. When CHAT_BASE_URL is empty, chat uses the same API as embeddings.
@@ -59,11 +69,40 @@ class Settings(BaseSettings):
     # (rows and vectors) after a successful index.
     snapshots_retained: int = Field(default=2, ge=1, le=20)
 
+    # Identity and quotas. Sign-in is GitHub OAuth; it is on when GITHUB_CLIENT_ID is set. Without
+    # it the API runs in local mode: one implicit user, no quotas, every repository manageable.
+    github_client_id: str = ""
+    github_client_secret: str = ""
+    # Secret for hashing visitor IP addresses. Required when sign-in is on.
+    session_secret: str = ""
+    # Where the browser lands after signing in, and the API's own public URL (OAuth callback).
+    frontend_url: str = "http://localhost:3000"
+    public_api_url: str = "http://localhost:8000"
+    # Set on deployments served over HTTPS so cookies are only sent over TLS.
+    cookie_secure: bool = False
+    session_days: int = Field(default=30, ge=1, le=365)
+    # Questions an anonymous visitor can ask in total before signing in (demo repositories only).
+    anon_free_questions: int = Field(default=2, ge=0)
+    # Backstop for visitors who clear cookies: anonymous questions per IP address per day (0: off).
+    anon_questions_per_ip_per_day: int = Field(default=10, ge=0)
+    # Questions a signed-in user can ask per rolling 24 hours (protects the shared model quota).
+    user_daily_questions: int = Field(default=30, ge=1)
+    # The owner(s): unlimited questions, and may re-index and delete demo repositories.
+    admin_github_logins: list[str] = []
+
     # Retrieval. The threshold is uncalibrated until the retrieval evaluation runs.
     retrieval_top_k: int = Field(default=8, ge=1, le=50)
     min_relevance_score: float = Field(default=0.25, ge=0.0, le=1.0)
 
-    @field_validator("embedding_dimensions", "openai_base_url", "chat_base_url", mode="before")
+    @field_validator(
+        "embedding_dimensions",
+        "openai_base_url",
+        "chat_base_url",
+        "embedding_base_url",
+        "embedding_tokens_per_minute",
+        "embedding_requests_per_minute",
+        mode="before",
+    )
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:
         # Docker Compose passes unset variables as empty strings.
@@ -73,11 +112,20 @@ class Settings(BaseSettings):
     def _check_consistency(self) -> "Settings":
         if self.chunk_overlap >= self.chunk_lines:
             raise ValueError("CHUNK_OVERLAP must be smaller than CHUNK_LINES")
+        if self.auth_enabled and (not self.github_client_secret or len(self.session_secret) < 32):
+            raise ValueError(
+                "GITHUB_CLIENT_ID is set: GITHUB_CLIENT_SECRET and a SESSION_SECRET of at least"
+                " 32 characters are required too"
+            )
         if self.embedding_dimensions is None and self.embedding_model not in KNOWN_EMBEDDING_DIMENSIONS:
             raise ValueError(
                 f"Unknown embedding model {self.embedding_model!r}: set EMBEDDING_DIMENSIONS explicitly"
             )
         return self
+
+    @property
+    def auth_enabled(self) -> bool:
+        return bool(self.github_client_id)
 
     @property
     def vector_size(self) -> int:

@@ -10,24 +10,21 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_viewer, readable_repository
 from app.api.schemas import SourceFileContent, SourceFileOut
-from app.db.models import Repository, SourceFile
+from app.auth.service import Viewer
+from app.db.models import SourceFile
 from app.db.session import get_db
 
 router = APIRouter(tags=["files"])
 
 
-def _repo_or_404(db: Session, repository_id: uuid.UUID) -> Repository:
-    repo = db.get(Repository, repository_id)
-    if repo is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Repository not found.")
-    return repo
-
-
 @router.get("/repositories/{repository_id}/files", response_model=list[SourceFileOut])
-def list_files(repository_id: uuid.UUID, db: Session = Depends(get_db)) -> list[SourceFileOut]:
+def list_files(
+    repository_id: uuid.UUID, db: Session = Depends(get_db), viewer: Viewer = Depends(get_viewer)
+) -> list[SourceFileOut]:
     """Every indexed file (path, language, size), sorted by path. Content is not included."""
-    repo = _repo_or_404(db, repository_id)
+    repo = readable_repository(db, viewer, repository_id)
     if repo.active_snapshot_id is None:
         return []
     rows = db.execute(
@@ -43,8 +40,9 @@ def get_file(
     repository_id: uuid.UUID,
     path: str = Query(min_length=1, max_length=1000),
     db: Session = Depends(get_db),
+    viewer: Viewer = Depends(get_viewer),
 ) -> SourceFileContent:
-    repo = _repo_or_404(db, repository_id)
+    repo = readable_repository(db, viewer, repository_id)
     source = db.scalar(
         select(SourceFile).where(
             SourceFile.repository_id == repository_id,

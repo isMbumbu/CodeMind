@@ -7,9 +7,10 @@ export interface CitationRef {
   end: number;
 }
 
-// [path:12], [path:12-20], [path:L12-L20], with an en dash allowed. The path may not contain
+// [path:12], [path:12-20], [path:L12-L20]. Any dash is accepted between the numbers: models
+// write en dashes and non-breaking hyphens (U+2011, gpt-oss). The path may not contain
 // whitespace, brackets or colons.
-const REF_PATTERN = /\[([^\[\]\s:]+):L?(\d+)(?:\s*[-–]\s*L?(\d+))?\](?!\()/g;
+const REF_PATTERN = /\[([^\[\]\s:]+):L?(\d+)(?:\s*[-\u2010-\u2015\u2212]\s*L?(\d+))?\](?!\()/g;
 const CITE_PREFIX = "#cite:";
 
 export function parseRef(match: RegExpExecArray): CitationRef {

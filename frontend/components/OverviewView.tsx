@@ -1,13 +1,31 @@
 "use client";
 
+import { useMemo } from "react";
+import {
+  useJobEstimate,
+  useSnapshots,
+  useStack,
+} from "../hooks/useRepoInsights";
 import type { FilesState } from "../hooks/useRepoFiles";
+import {
+  conventionalEntryPoints,
+  formatDuration,
+  isTestPath,
+  moduleOf,
+  summarizeModules,
+  type ModuleSummary,
+  type StackCategory,
+} from "../lib/analysis";
 import type { Job, Repository } from "../lib/api";
-import { displayState, jobLabel, jobProgress, relativeTime } from "../lib/format";
+import { displayState, relativeTime, searchMode } from "../lib/format";
 import { languageBreakdown } from "../lib/tree";
 import { CodebaseMap } from "./CodebaseMap";
+import { FoldCard } from "./FoldCard";
 import { ConnectRepoForm } from "./ConnectRepoForm";
+import { SignInCard } from "./SignIn";
+import { canIndex, useMe } from "../hooks/useSession";
 import { Icon } from "./Icon";
-import { Skeleton, StateDot } from "./ui";
+import { Skeleton } from "./ui";
 
 interface Props {
   repo: Repository | null;
@@ -18,69 +36,205 @@ interface Props {
   onDelete: () => void;
   onOpenFile: (path: string) => void;
   onAsk: () => void;
+  onOpenModule: (module: string) => void;
 }
 
-// Stable, distinguishable colours for the language bar (validated against the dark surface).
-const LANGUAGE_COLORS = ["#b5e655", "#5fb3f5", "#e7a94b", "#c08cf0", "#4fd1b5", "#ef7d7d", "#9aa3a0"];
+// Distinguishable on the dark surface; the last one is "other".
+export const LANGUAGE_COLORS = [
+  "#b5e853",
+  "#6aaef0",
+  "#e7a94b",
+  "#c39af0",
+  "#4fcfb4",
+  "#ef8585",
+  "#8d96a3",
+];
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const STATUS: Record<
+  ReturnType<typeof displayState>,
+  { label: string; tone: string }
+> = {
+  ready: { label: "Completed", tone: "ok" },
+  indexing: { label: "Processing", tone: "busy" },
+  failed: { label: "Failed", tone: "err" },
+  pending: { label: "Pending", tone: "idle" },
+};
 
-function duration(from: string, to: string): string {
-  const s = Math.max(0, (new Date(to).getTime() - new Date(from).getTime()) / 1000);
-  return s < 60 ? `${s.toFixed(1)}s` : `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
+const STAGES = [
+  { key: "queued", label: "Queued" },
+  { key: "cloning", label: "Clone" },
+  { key: "parsing", label: "Parse & chunk" },
+  { key: "embedding", label: "Embed" },
+  { key: "succeeded", label: "Ready" },
+] as const;
+
+function stageState(
+  job: Job,
+  index: number,
+): "done" | "active" | "failed" | "todo" {
+  const order = STAGES.map((s) => s.key as string);
+  if (job.status === "succeeded") return "done";
+  if (job.status === "failed") {
+    // A failed job does not record its stage; infer the furthest one its counters prove it reached.
+    const reached = job.chunks_total > 0 ? 3 : job.started_at ? 1 : 0;
+    return index < reached ? "done" : index === reached ? "failed" : "todo";
+  }
+  const current = order.indexOf(job.status);
+  return index < current ? "done" : index === current ? "active" : "todo";
 }
 
-/** The last indexing run, from the job's own timestamps and counters. */
-function Pipeline({ job }: { job: Job }) {
-  const steps: { label: string; at: string | null; detail?: string; state: "done" | "active" | "failed" | "todo" }[] = [
-    { label: "queued", at: job.created_at, state: "done" },
-    {
-      label: "run",
-      at: job.started_at,
-      detail: job.started_at ? `waited ${duration(job.created_at, job.started_at)}` : undefined,
-      state: job.started_at ? (job.finished_at ? "done" : "active") : "todo",
-    },
-    {
-      label: job.status === "failed" ? "failed" : "finished",
-      at: job.finished_at,
-      detail:
-        job.finished_at && job.started_at
-          ? `took ${duration(job.started_at, job.finished_at)} · ${job.files_indexed} files · ${job.chunks_embedded}/${job.chunks_total} chunks indexed` +
-            (job.chunks_reused ? ` · ${job.chunks_reused} vectors reused (${job.files_reused} unchanged files)` : "")
-          : undefined,
-      state: job.finished_at ? (job.status === "failed" ? "failed" : "done") : "todo",
-    },
-  ];
-  return (
-    <ol className="pipeline">
-      {steps.map((s) => (
-        <li key={s.label} className={`pl-step pl-${s.state}`}>
-          <span className="pl-node" aria-hidden="true" />
-          <span className="pl-label">{s.label}</span>
-          <span className="pl-time mono">{s.at ? clock(s.at) : "—"}</span>
-          {s.detail && <span className="pl-detail">{s.detail}</span>}
-        </li>
-      ))}
-    </ol>
+function seconds(from: string, to: string | null): number {
+  return Math.max(
+    0,
+    ((to ? new Date(to).getTime() : Date.now()) - new Date(from).getTime()) /
+      1000,
   );
 }
 
-function Stat({ label, value, mono = false }: { label: string; value: React.ReactNode; mono?: boolean }) {
+function IndexingCard({ repo, job }: { repo: Repository; job: Job }) {
+  const estimate = useJobEstimate(job);
+  const running = job.status !== "succeeded" && job.status !== "failed";
+  const pct = job.chunks_total
+    ? Math.round((100 * job.chunks_embedded) / job.chunks_total)
+    : 0;
   return (
-    <div className="stat">
-      <div className="stat-label">{label}</div>
-      <div className={`stat-value ${mono ? "mono" : ""}`}>{value}</div>
+    <section
+      className={`card idx ${job.status === "failed" ? "idx-failed" : ""}`}
+      aria-live="polite"
+      aria-label="Indexing"
+    >
+      <header className="card-head">
+        <h3>
+          {running
+            ? "Indexing in progress"
+            : job.status === "failed"
+              ? "Last indexing run failed"
+              : "Last indexing run"}
+        </h3>
+        <span className="card-meta">
+          {job.started_at
+            ? running
+              ? `running for ${formatDuration(seconds(job.started_at, null))}`
+              : `took ${formatDuration(seconds(job.started_at, job.finished_at))} · ${relativeTime(job.finished_at)}`
+            : `queued ${relativeTime(job.created_at)}`}
+        </span>
+      </header>
+      <ol className="stages">
+        {STAGES.map((s, i) => (
+          <li key={s.key} className={`stage stage-${stageState(job, i)}`}>
+            <span className="stage-dot" aria-hidden="true" />
+            <span className="stage-label">{s.label}</span>
+          </li>
+        ))}
+      </ol>
+      {job.status === "embedding" && (
+        <div className="idx-progress">
+          <div
+            className="bar"
+            role="progressbar"
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Embedding progress"
+          >
+            <span style={{ width: `${Math.max(pct, 2)}%` }} />
+          </div>
+          <div className="idx-numbers">
+            <span>
+              <b className="num">{job.chunks_embedded.toLocaleString()}</b> of{" "}
+              {job.chunks_total.toLocaleString()} chunks
+              {job.chunks_reused
+                ? ` · ${job.chunks_reused.toLocaleString()} reused`
+                : ""}
+            </span>
+            <span className="muted">
+              {estimate
+                ? `${estimate.perSecond.toFixed(1)} chunks/s · about ${formatDuration(estimate.seconds)} left`
+                : "measuring speed…"}
+            </span>
+          </div>
+        </div>
+      )}
+      {job.status === "failed" && (
+        <p className="idx-error" role="alert">
+          <Icon name="alert" size={14} /> {job.error ?? "Indexing failed."}
+        </p>
+      )}
+      {searchMode(repo) === "keyword" && (
+        <p className="idx-note idx-note-ok">
+          <Icon name="search" size={13} />
+          {running
+            ? "Already searchable: questions are answered with keyword search now, and switch to semantic search when embedding finishes."
+            : "The files were read, so questions still work with keyword search. Re-index to finish semantic search."}
+        </p>
+      )}
+      {running && searchMode(repo) === "semantic" && repo.commit_sha && (
+        <p className="idx-note">
+          Answers keep using commit <code>{repo.commit_sha.slice(0, 7)}</code>{" "}
+          with semantic search until this run finishes.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Metric({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+}) {
+  return (
+    <div className="metric">
+      <div className="metric-label">{label}</div>
+      <div className="metric-value">{value}</div>
+      <div className="metric-hint">{hint ?? " "}</div>
     </div>
   );
 }
 
-const STATE_TEXT = { ready: "Indexed", indexing: "Indexing", failed: "Failed", pending: "Pending" } as const;
+const CATEGORY_LABEL: Record<StackCategory, string> = {
+  framework: "Frameworks",
+  data: "Data",
+  testing: "Testing",
+  tooling: "Tooling",
+};
 
-export function OverviewView({ repo, loaded, files, onIndex, onReindex, onDelete, onOpenFile, onAsk }: Props) {
+export function OverviewView({
+  repo,
+  loaded,
+  files,
+  onIndex,
+  onReindex,
+  onDelete,
+  onOpenFile,
+  onAsk,
+  onOpenModule,
+}: Props) {
+  const me = useMe();
+  const loadedFiles = files.status === "loaded" ? files.files : null;
+  const stack = useStack(repo?.id ?? null, loadedFiles);
+  const snapshots = useSnapshots(repo?.id ?? null, repo?.indexed_at ?? null);
+  const insights = useMemo(() => {
+    if (!loadedFiles) return null;
+    const modules = summarizeModules(loadedFiles);
+    return {
+      languages: languageBreakdown(loadedFiles),
+      modules,
+      entries: conventionalEntryPoints(loadedFiles),
+      lines: loadedFiles.reduce((s, f) => s + f.line_count, 0),
+      tests: loadedFiles.filter((f) => isTestPath(f.path)).length,
+      sourceModules: modules.filter((m) => m.kind === "source").length,
+    };
+  }, [loadedFiles]);
+
   if (!repo) {
     if (!loaded)
       return (
-        <div className="view overview">
+        <div className="view ov">
           <Skeleton width="40%" height={20} />
         </div>
       );
@@ -90,193 +244,476 @@ export function OverviewView({ repo, loaded, files, onIndex, onReindex, onDelete
           <span className="brand-mark large" aria-hidden="true">
             <Icon name="logo" size={20} />
           </span>
-          <h2>Index your first repository</h2>
+          <h2>Connect a repository</h2>
           <p>
-            CodeMind clones a public GitHub repository at its current commit, splits the code into chunks and embeds
-            them. Answers then cite the exact files and lines they are based on.
+            CodeMind indexes a public GitHub repository at its current commit.
+            Every answer and analysis then points to the exact files and lines
+            it is based on.
           </p>
-          <ConnectRepoForm onSubmit={onIndex} variant="hero" autoFocus />
+          {canIndex(me) ? (
+            <ConnectRepoForm onSubmit={onIndex} variant="hero" autoFocus />
+          ) : (
+            <SignInCard
+              title="Sign in to index a repository"
+              message="Anonymous visitors can ask about the demo repositories. Sign in with GitHub to index your own."
+            />
+          )}
         </div>
       </div>
     );
   }
 
   const state = displayState(repo);
+  const status = STATUS[state];
   const job = repo.latest_job;
-  const loadedFiles = files.status === "loaded" ? files.files : null;
-  const languages = loadedFiles ? languageBreakdown(loadedFiles) : [];
-  const shown = languages.slice(0, 6);
-  const otherShare = languages.slice(6).reduce((sum, l) => sum + l.share, 0);
-  const totalLines = loadedFiles?.reduce((sum, f) => sum + f.line_count, 0) ?? null;
+  const hasIndex = Boolean(
+    repo.active_snapshot_id ?? (repo.status === "ready" && repo.commit_sha),
+  );
+  const [owner, name = owner] = repo.full_name.split("/");
+  const shownLanguages = insights?.languages.slice(0, 6) ?? [];
+  const otherShare =
+    insights?.languages.slice(6).reduce((s, l) => s + l.share, 0) ?? 0;
   const colorOf = (language: string) => {
-    const i = shown.findIndex((l) => l.language === language);
+    const i = shownLanguages.findIndex((l) => l.language === language);
     return LANGUAGE_COLORS[i === -1 ? 6 : i];
   };
-  const largest = loadedFiles ? [...loadedFiles].sort((a, b) => b.line_count - a.line_count).slice(0, 6) : [];
+  const notYet = <span className="metric-na">—</span>;
+  const metric = (value: number | undefined) =>
+    !hasIndex ? (
+      notYet
+    ) : value === undefined ? (
+      <Skeleton width={56} height={18} />
+    ) : (
+      value.toLocaleString()
+    );
 
   return (
-    <div className="view overview">
-      <section className="ov-header">
-        <div>
-          <div className="ov-title">
-            <h2>{repo.full_name}</h2>
-            <span className={`badge badge-${state}`}>
-              <StateDot state={state} />
-              {STATE_TEXT[state]}
-            </span>
+    <div className="view ov">
+      <header className="ov-head">
+        <div className="ov-identity">
+          <span className="repo-avatar" aria-hidden="true">
+            {name.slice(0, 1).toUpperCase()}
+          </span>
+          <div className="ov-titles">
+            <h1 className="ov-name">
+              <span className="ov-owner">{owner} /</span> {name}
+            </h1>
+            <div className="ov-sub">
+              <span className={`state-pill state-${status.tone}`}>
+                <span className="state-dot" aria-hidden="true" />
+                {status.label}
+              </span>
+              {repo.commit_sha && (
+                <span className="sha-chip" title="Indexed commit">
+                  <Icon name="commit" size={12} />{" "}
+                  <code>{repo.commit_sha.slice(0, 7)}</code>
+                </span>
+              )}
+              {repo.is_demo && (
+                <span
+                  className="tag"
+                  title="A demo repository: anyone can ask about it"
+                >
+                  demo
+                </span>
+              )}
+              {repo.indexed_at && (
+                <span className="muted">
+                  indexed {relativeTime(repo.indexed_at)}
+                </span>
+              )}
+              <a
+                href={repo.source_url}
+                target="_blank"
+                rel="noreferrer"
+                className="ov-link"
+              >
+                <Icon name="github" size={13} /> GitHub
+              </a>
+            </div>
           </div>
-          <p className="muted small">
-            <a href={repo.source_url} target="_blank" rel="noreferrer">
-              {repo.source_url.replace("https://", "")}
-            </a>
-            {repo.indexed_at && <> · indexed {relativeTime(repo.indexed_at)}</>}
-          </p>
         </div>
         <div className="ov-actions">
-          <button type="button" className="btn" onClick={onReindex} disabled={state === "indexing"}>
-            <Icon name="refresh" size={14} /> Re-index
-          </button>
-          <button type="button" className="btn btn-danger-ghost" onClick={onDelete}>
-            <Icon name="trash" size={14} /> Delete
-          </button>
-          <button type="button" className="btn btn-primary" onClick={onAsk} disabled={repo.status !== "ready"}>
-            <Icon name="chat" size={14} /> Ask a question
+          {repo.can_manage !== false && (
+            <>
+              <button
+                type="button"
+                className="btn btn-quiet"
+                onClick={onDelete}
+                disabled={state === "indexing"}
+              >
+                <Icon name="trash" size={14} /> Delete
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={onReindex}
+                disabled={state === "indexing"}
+              >
+                <Icon name="refresh" size={14} /> Re-index
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={onAsk}
+            disabled={!hasIndex}
+          >
+            <Icon name="chat" size={14} /> Ask CodeMind
           </button>
         </div>
-      </section>
+      </header>
 
-      {job && state === "indexing" && (
-        <section className="panel job" aria-live="polite">
-          <div className="job-row">
-            <span className="spinner" aria-hidden="true" />
-            <span>{jobLabel(job)}</span>
-            <span className="mono muted">{jobProgress(job)}%</span>
-          </div>
-          <div className="progress" role="progressbar" aria-valuenow={jobProgress(job)} aria-valuemin={0} aria-valuemax={100} aria-label="Indexing progress">
-            <span style={{ width: `${jobProgress(job)}%` }} />
-          </div>
-          {repo.status === "ready" && <p className="muted small">Answers keep using the previous index until this one finishes.</p>}
-        </section>
+      {job && (state !== "ready" || job.status === "failed") && (
+        <IndexingCard repo={repo} job={job} />
       )}
 
-      {job?.status === "failed" && (
-        <section className="panel notice-error" role="alert">
-          <Icon name="alert" size={16} />
-          <div>
-            <strong>The last indexing run failed.</strong> {job.error}
-            {repo.status === "ready" && <div className="muted small">Answers still use the previous index.</div>}
-          </div>
-        </section>
+      <section className="metrics" aria-label="Repository metrics">
+        <Metric
+          label="Files indexed"
+          value={hasIndex ? repo.file_count.toLocaleString() : notYet}
+        />
+        <Metric label="Lines of code" value={metric(insights?.lines)} />
+        <Metric
+          label="Source modules"
+          value={metric(insights?.sourceModules)}
+          hint={hasIndex ? "by directory" : undefined}
+        />
+        <Metric label="Languages" value={metric(insights?.languages.length)} />
+        <Metric
+          label="Test files"
+          value={metric(insights?.tests)}
+          hint={
+            hasIndex && insights && repo.file_count
+              ? `${Math.round((100 * insights.tests) / repo.file_count)}% of files`
+              : undefined
+          }
+        />
+        <Metric
+          label="Chunks"
+          value={hasIndex ? repo.chunk_count.toLocaleString() : notYet}
+        />
+      </section>
+      {!hasIndex && (
+        <p className="ov-empty-note">
+          {state === "failed"
+            ? "There is no index yet. Resolve the error above and re-index to see this repository's structure."
+            : "Metrics appear as soon as the files have been read, usually within seconds. Nothing is shown until it is measured."}
+        </p>
       )}
 
-      <section className="stats" aria-label="Index statistics">
-        <Stat label="Indexed commit" value={repo.commit_sha?.slice(0, 7) ?? "—"} mono />
-        <Stat label="Files" value={repo.file_count.toLocaleString()} />
-        <Stat label="Code chunks" value={repo.chunk_count.toLocaleString()} />
-        <Stat label="Indexed lines" value={totalLines === null ? <Skeleton width={60} height={16} /> : totalLines.toLocaleString()} />
-        <Stat label="Last indexed" value={relativeTime(repo.indexed_at)} />
-      </section>
+      {hasIndex && (
+        <FoldCard
+          id="overview.map"
+          title="Codebase map"
+          className="ov-map ov-map-hero"
+          meta={
+            <>
+              files grouped by module · area is lines of code · colour is
+              language
+            </>
+          }
+        >
+          {!loadedFiles ? (
+            <div className="pad">
+              <Skeleton height={380} />
+            </div>
+          ) : (
+            <CodebaseMap
+              files={loadedFiles}
+              colorOf={colorOf}
+              onOpen={onOpenFile}
+              groupOf={moduleOf}
+              onOpenGroup={onOpenModule}
+            />
+          )}
+        </FoldCard>
+      )}
 
-      {repo.status === "ready" && (
-        <div className="ov-grid">
-          <section className="panel span-2 panel-flush">
-            <header className="panel-bar">
-              <h3 className="panel-h">Codebase map</h3>
-              {loadedFiles && (
-                <div className="legend">
-                  {shown.map((l, i) => (
-                    <span key={l.language}>
-                      <span className="swatch" style={{ background: LANGUAGE_COLORS[i] }} aria-hidden="true" />
-                      {l.language}
-                    </span>
-                  ))}
-                  {otherShare > 0 && (
-                    <span>
-                      <span className="swatch" style={{ background: LANGUAGE_COLORS[6] }} aria-hidden="true" />
-                      other
-                    </span>
-                  )}
+      {hasIndex && (
+        <div className="ov-cards">
+          <div className="ov-col">
+            <FoldCard
+              id="overview.modules"
+              title="Modules"
+              className="ov-modules"
+              meta={<>grouped by directory · by lines</>}
+            >
+              {!insights ? (
+                <div className="pad">
+                  <Skeleton height={140} />
                 </div>
-              )}
-            </header>
-            {files.status === "error" ? (
-              <p className="muted small pad">{files.message}</p>
-            ) : !loadedFiles ? (
-              <div className="pad">
-                <Skeleton height={260} />
-              </div>
-            ) : (
-              <CodebaseMap files={loadedFiles} colorOf={colorOf} onOpen={onOpenFile} />
-            )}
-          </section>
-
-          <section className="panel">
-            <h3 className="panel-h">Languages</h3>
-            {!loadedFiles ? (
-              <Skeleton height={8} />
-            ) : (
-              <>
-                <div className="lang-bar" aria-hidden="true">
-                  {shown.map((l, i) => (
-                    <span key={l.language} style={{ width: `${l.share * 100}%`, background: LANGUAGE_COLORS[i] }} />
-                  ))}
-                  {otherShare > 0 && <span style={{ width: `${otherShare * 100}%`, background: LANGUAGE_COLORS[6] }} />}
-                </div>
-                <table className="lang-table">
-                  <caption className="sr-only">Indexed lines by language</caption>
-                  <thead className="sr-only">
+              ) : (
+                <table className="table">
+                  <thead>
                     <tr>
-                      <th>Language</th>
-                      <th>Files</th>
-                      <th>Share of lines</th>
+                      <th>Module</th>
+                      <th className="hide-sm">Kind</th>
+                      <th className="right">Files</th>
+                      <th className="w-bar">Lines</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {shown.map((l, i) => (
-                      <tr key={l.language}>
+                    {insights.modules.slice(0, 10).map((m: ModuleSummary) => (
+                      <tr key={m.name}>
                         <td>
-                          <span className="swatch" style={{ background: LANGUAGE_COLORS[i] }} aria-hidden="true" />
-                          {l.language}
+                          <button
+                            type="button"
+                            className="row-link"
+                            onClick={() => onOpenModule(m.name)}
+                          >
+                            <span
+                              className="swatch"
+                              style={{ background: colorOf(m.mainLanguage) }}
+                              aria-hidden="true"
+                            />
+                            <code>{m.name}</code>
+                          </button>
                         </td>
-                        <td className="num muted">
-                          {l.files} {l.files === 1 ? "file" : "files"}
+                        <td className="hide-sm">
+                          <span className={`tag tag-${m.kind}`}>{m.kind}</span>
                         </td>
-                        <td className="num mono">{l.share < 0.001 ? "<0.1" : (l.share * 100).toFixed(1)}%</td>
+                        <td className="right num muted">{m.files}</td>
+                        <td>
+                          <span className="cell-bar">
+                            <span className="bar-track" aria-hidden="true">
+                              <span
+                                style={{
+                                  width: `${(m.lines / (insights.modules[0]?.lines || 1)) * 100}%`,
+                                }}
+                              />
+                            </span>
+                            <span className="num">
+                              {m.lines.toLocaleString()}
+                            </span>
+                          </span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              </>
-            )}
-          </section>
-
-          <section className="panel">
-            <h3 className="panel-h">Last indexing run</h3>
-            {job ? <Pipeline job={job} /> : <p className="muted small">No indexing run recorded.</p>}
-          </section>
-
-          <section className="panel span-2">
-            <h3 className="panel-h">Largest files</h3>
-            {!loadedFiles ? (
-              <Skeleton height={8} />
-            ) : (
-              <ul className="largest">
-                {largest.map((f) => (
-                  <li key={f.path}>
-                    <button type="button" className="structure-row link" onClick={() => onOpenFile(f.path)}>
-                      <span className="swatch" style={{ background: colorOf(f.language) }} aria-hidden="true" />
-                      <span className="mono path">{f.path}</span>
-                      <span className="muted">{f.language}</span>
-                      <span className="size-bar" aria-hidden="true">
-                        <span style={{ width: `${(f.line_count / (largest[0]?.line_count || 1)) * 100}%` }} />
+              )}
+              {insights && insights.modules.length > 10 && (
+                <footer className="card-foot">
+                  <span className="muted">
+                    {insights.modules.length - 10} smaller modules not shown
+                  </span>
+                  <button
+                    type="button"
+                    className="text-link"
+                    onClick={() => onOpenModule("")}
+                  >
+                    Open architecture →
+                  </button>
+                </footer>
+              )}
+            </FoldCard>
+            <FoldCard
+              id="overview.stack"
+              title="Stack"
+              label="Technology stack"
+              className=""
+              meta={<>from dependency manifests</>}
+            >
+              {stack.status !== "loaded" ? (
+                <div className="pad">
+                  <Skeleton height={48} />
+                </div>
+              ) : stack.value.length === 0 ? (
+                <p className="pad muted small">
+                  No recognised frameworks are declared in an indexed manifest.
+                </p>
+              ) : (
+                <div className="stack">
+                  {(Object.keys(CATEGORY_LABEL) as StackCategory[]).map(
+                    (cat) => {
+                      const items = stack.value.filter(
+                        (s) => s.category === cat,
+                      );
+                      if (!items.length) return null;
+                      return (
+                        <div key={cat} className="stack-row">
+                          <span className="stack-cat">
+                            {CATEGORY_LABEL[cat]}
+                          </span>
+                          <span className="stack-items">
+                            {items.map((s) => (
+                              <span
+                                key={s.name}
+                                className="pill"
+                                title={`Declared in ${s.evidence}`}
+                              >
+                                {s.name}
+                              </span>
+                            ))}
+                          </span>
+                        </div>
+                      );
+                    },
+                  )}
+                  <p className="stack-src">
+                    Declared in{" "}
+                    {[...new Set(stack.value.map((s) => s.evidence))].map(
+                      (p, i) => (
+                        <span key={p}>
+                          {i > 0 && ", "}
+                          <button
+                            type="button"
+                            className="text-link"
+                            onClick={() => onOpenFile(p)}
+                          >
+                            <code>{p}</code>
+                          </button>
+                        </span>
+                      ),
+                    )}
+                  </p>
+                </div>
+              )}
+            </FoldCard>
+          </div>
+          <div className="ov-col">
+            <FoldCard
+              id="overview.languages"
+              title="Languages"
+              className=""
+              meta={<>share of lines</>}
+            >
+              {!insights ? (
+                <div className="pad">
+                  <Skeleton height={60} />
+                </div>
+              ) : (
+                <div className="pad">
+                  <div className="lang-bar" aria-hidden="true">
+                    {shownLanguages.map((l, i) => (
+                      <span
+                        key={l.language}
+                        style={{
+                          width: `${l.share * 100}%`,
+                          background: LANGUAGE_COLORS[i],
+                        }}
+                      />
+                    ))}
+                    {otherShare > 0 && (
+                      <span
+                        style={{
+                          width: `${otherShare * 100}%`,
+                          background: LANGUAGE_COLORS[6],
+                        }}
+                      />
+                    )}
+                  </div>
+                  <ul className="lang-list">
+                    {shownLanguages.map((l, i) => (
+                      <li key={l.language}>
+                        <span
+                          className="swatch"
+                          style={{ background: LANGUAGE_COLORS[i] }}
+                          aria-hidden="true"
+                        />
+                        <span className="lang-name">{l.language}</span>
+                        <span className="muted num">
+                          {l.files} {l.files === 1 ? "file" : "files"}
+                        </span>
+                        <span className="num lang-pct">
+                          {l.share < 0.001
+                            ? "<0.1"
+                            : (l.share * 100).toFixed(1)}
+                          %
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </FoldCard>
+            <FoldCard
+              id="overview.entry"
+              title="Entry points"
+              className=""
+              meta={<>by naming convention</>}
+            >
+              {!insights ? (
+                <div className="pad">
+                  <Skeleton height={40} />
+                </div>
+              ) : insights.entries.length === 0 ? (
+                <p className="pad muted small">
+                  No conventional entry-point files (main.py, index.ts,
+                  app/page.tsx…) were found.
+                </p>
+              ) : (
+                <ul className="list">
+                  {insights.entries.map((e) => (
+                    <li key={e.path}>
+                      <button
+                        type="button"
+                        className="list-row"
+                        onClick={() => onOpenFile(e.path)}
+                      >
+                        <Icon name="file" size={13} />
+                        <code className="path">{e.path}</code>
+                        <span className="list-end muted small">{e.reason}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </FoldCard>
+          </div>
+          <div className="ov-col">
+            <FoldCard
+              id="overview.history"
+              title="Index history"
+              className="ov-history"
+              meta={<>indexed commits kept</>}
+            >
+              {snapshots.status !== "loaded" ? (
+                <div className="pad">
+                  <Skeleton height={40} />
+                </div>
+              ) : (
+                <ul className="list">
+                  {snapshots.value.map((s) => (
+                    <li key={s.id} className="list-row static">
+                      <Icon name="commit" size={13} />
+                      <code>{s.commit_sha.slice(0, 7)}</code>
+                      <span className="muted small">
+                        {s.status === "building"
+                          ? "building…"
+                          : `${s.file_count.toLocaleString()} files · ${s.chunk_count.toLocaleString()} chunks`}
                       </span>
-                      <span className="muted num">{f.line_count.toLocaleString()} lines</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+                      <span className="list-end">
+                        {s.active && (
+                          <span className="tag tag-active">serving</span>
+                        )}
+                        <span className="muted small">
+                          {relativeTime(s.indexed_at ?? s.created_at)}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {job?.status === "succeeded" && (
+                <footer className="card-foot">
+                  <span className="muted">
+                    Last run {relativeTime(job.finished_at)}
+                    {job.started_at &&
+                      job.finished_at &&
+                      ` · took ${formatDuration(seconds(job.started_at, job.finished_at))}`}
+                    {job.chunks_reused
+                      ? job.chunks_reused === job.chunks_total
+                        ? " · already up to date"
+                        : ` · ${job.chunks_reused.toLocaleString()} vectors reused`
+                      : ""}
+                  </span>
+                </footer>
+              )}
+            </FoldCard>
+          </div>
         </div>
       )}
     </div>

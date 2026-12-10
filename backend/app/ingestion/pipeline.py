@@ -1,4 +1,4 @@
-"""The indexing pipeline: fetch → collect files → chunk → persist → embed → upsert → activate.
+"""The indexing pipeline: fetch → collect files → chunk → persist → (serve) → embed → upsert → activate.
 
 Runs inside a Celery worker in production and directly in tests. Every dependency is passed in.
 Job progress is committed as it goes so the API can report it while the job runs.
@@ -11,6 +11,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -96,6 +97,9 @@ def run_index_job(job_id: uuid.UUID, deps: IndexingDeps) -> None:
 
     The snapshot being served is never modified: the new one is built beside it and becomes
     active in one commit, so answers keep working during re-indexing and after a failure.
+    When nothing fully embedded is being served (a first index, or one whose embedding never
+    finished), the new snapshot is served as soon as its files and chunks are saved, answering
+    with keyword search until its vectors are complete.
     Files unchanged since the active snapshot (same path and content hash, same signature)
     reuse its chunks and vectors instead of being re-embedded.
     """
@@ -141,7 +145,7 @@ def run_index_job(job_id: uuid.UUID, deps: IndexingDeps) -> None:
             signature = index_signature(deps.settings, deps.embedder, deps.store)
             active = db.get(Snapshot, repo.active_snapshot_id) if repo.active_snapshot_id else None
             reusable = active if active is not None and active.index_signature == signature else None
-            if reusable is not None and reusable.commit_sha == commit_sha:
+            if reusable is not None and reusable.commit_sha == commit_sha and reusable.semantic_ready:
                 _finish_up_to_date(db, job, repo, reusable)
                 return
             _build_snapshot(db, deps, job, repo, collected.documents, commit_sha, signature, reusable)
@@ -250,6 +254,16 @@ def _build_snapshot(
     job.files_indexed, job.chunks_total = len(files), len(chunks)
     db.commit()
 
+    # Embedding is the slow part (minutes on a free-tier quota). Serve the snapshot now, with
+    # keyword search, unless a fully embedded one is being served: that one keeps serving until
+    # this one is complete, so a re-index never makes answers worse while it runs.
+    serving = db.get(Snapshot, repo.active_snapshot_id) if repo.active_snapshot_id else None
+    served_early = serving is None or not serving.semantic_ready
+    if served_early:
+        _activate(repo, snapshot, commit_sha, len(files), len(chunks), utcnow())
+        db.commit()
+        logger.info("Serving %s at %s with keyword search while it embeds", repo.full_name, commit_sha[:12])
+
     deps.store.ensure_collection()
     to_embed = [c for c in chunks if c.id not in copied_from]
     copies = [c for c in chunks if c.id in copied_from]
@@ -277,15 +291,13 @@ def _build_snapshot(
         job.chunks_embedded += len(batch)
         db.commit()
 
-    # Switch over: one commit makes the new snapshot the one every request reads.
+    # Every vector is stored. One commit turns on semantic search for the snapshot and, if it
+    # was not served early, makes it the one every request reads.
     now = utcnow()
-    snapshot.status = SnapshotStatus.READY
-    snapshot.file_count, snapshot.chunk_count, snapshot.indexed_at = len(files), len(chunks), now
-    repo.active_snapshot_id = snapshot.id
+    snapshot.embedded_at = now
+    if not served_early:
+        _activate(repo, snapshot, commit_sha, len(files), len(chunks), now)
     repo.status = RepositoryStatus.READY
-    repo.commit_sha = commit_sha
-    repo.file_count, repo.chunk_count = len(files), len(chunks)
-    repo.indexed_at = now
     job.status, job.finished_at = JobStatus.SUCCEEDED, now
     db.commit()
     logger.info(
@@ -297,6 +309,18 @@ def _build_snapshot(
         len(chunks),
         job.chunks_reused,
     )
+
+
+def _activate(
+    repo: Repository, snapshot: Snapshot, commit_sha: str, file_count: int, chunk_count: int, now: datetime
+) -> None:
+    """Make `snapshot` the one every request reads (takes effect when the caller commits)."""
+    snapshot.status = SnapshotStatus.READY
+    snapshot.file_count, snapshot.chunk_count, snapshot.indexed_at = file_count, chunk_count, now
+    repo.active_snapshot_id = snapshot.id
+    repo.commit_sha = commit_sha
+    repo.file_count, repo.chunk_count = file_count, chunk_count
+    repo.indexed_at = now
 
 
 def _new_chunk(source_file: SourceFile, start_line: int, end_line: int, token_count: int, text: str) -> Chunk:

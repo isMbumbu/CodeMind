@@ -1,7 +1,11 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-export type JobStatus = "queued" | "cloning" | "parsing" | "embedding" | "succeeded" | "failed";
+export type JobStatus =
+  "queued" | "cloning" | "parsing" | "embedding" | "succeeded" | "failed";
 export type RepoStatus = "pending" | "indexing" | "ready" | "failed";
+export type SearchMode = "none" | "keyword" | "semantic";
+export type RetrievalMethod = "semantic" | "keyword";
 
 export interface Job {
   id: string;
@@ -31,14 +35,39 @@ export interface Repository {
   chunk_count: number;
   created_at: string;
   indexed_at: string | null;
+  /** The snapshot being served; null until a snapshot's files are saved. */
+  active_snapshot_id?: string | null;
+  /** How questions are answered now: keyword search while vectors are still being built. */
+  search_mode?: SearchMode;
+  /** Readable by everyone; only admins can re-index or delete it. */
+  is_demo?: boolean;
+  /** Whether the viewer may re-index and delete it. */
+  can_manage?: boolean;
   latest_job: Job | null;
+}
+
+/** One indexed commit of a repository. */
+export interface Snapshot {
+  id: string;
+  commit_sha: string;
+  status: "building" | "ready";
+  file_count: number;
+  chunk_count: number;
+  created_at: string;
+  indexed_at: string | null;
+  /** When every chunk had a vector; null while the snapshot is keyword-only. */
+  embedded_at?: string | null;
+  active: boolean;
 }
 
 export interface Citation {
   path: string;
   start_line: number;
   end_line: number;
-  score: number;
+  /** Cosine similarity for semantic matches; null for keyword matches. */
+  score: number | null;
+  /** Question terms a keyword match contains. */
+  matched_terms?: string[];
   snippet: string;
   url: string | null;
 }
@@ -47,6 +76,17 @@ export interface ChatResponse {
   answer: string;
   citations: Citation[];
   commit_sha: string | null;
+  retrieval?: RetrievalMethod;
+  /** Why keyword search was used when semantic search was expected. */
+  retrieval_note?: string | null;
+  /** off_topic: declined because the message was not about this repository. */
+  scope?: "repository" | "off_topic";
+}
+
+/** An earlier exchange, sent back so follow-up questions have context. */
+export interface ChatTurn {
+  question: string;
+  answer: string;
 }
 
 /** An indexed file, without its content. */
@@ -79,44 +119,102 @@ export interface Readiness {
   checks: Record<string, boolean>;
 }
 
+export type Plan = "local" | "anonymous" | "user";
+
+/** Who is using the app, and how many questions they have left. */
+export interface Me {
+  auth_enabled: boolean;
+  user: {
+    login: string;
+    name: string | null;
+    avatar_url: string | null;
+  } | null;
+  usage: {
+    plan: Plan;
+    used: number;
+    limit: number | null;
+    remaining: number | null;
+    resets_at: string | null;
+  };
+  can_index: boolean;
+  /** The owner (ADMIN_GITHUB_LOGINS): unlimited questions, manages demo repositories. */
+  is_admin?: boolean;
+}
+
+/** Machine-readable reasons the API refuses a request, so the UI can respond to each. */
+export type ErrorCode = "login_required" | "daily_limit";
+
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: ErrorCode,
+  ) {
     super(message);
   }
 }
 
+export const LOGIN_URL = `${API_URL}/api/auth/github/login`;
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     ...init,
+    // The session and visitor cookies identify the user to the API (a different origin).
+    credentials: "include",
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
-  const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
+  const body: unknown =
+    response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     const detail = (body as { detail?: unknown } | null)?.detail;
-    throw new ApiError(typeof detail === "string" ? detail : `Request failed (${response.status})`, response.status);
+    if (detail && typeof detail === "object" && "message" in detail) {
+      const { message, code } = detail as { message: string; code?: ErrorCode };
+      throw new ApiError(message, response.status, code);
+    }
+    throw new ApiError(
+      typeof detail === "string"
+        ? detail
+        : `Request failed (${response.status})`,
+      response.status,
+    );
   }
   return body as T;
 }
 
 export const api = {
+  me: () => request<Me>("/api/auth/me"),
+  logout: () => request<null>("/api/auth/logout", { method: "POST" }),
   listRepositories: () => request<Repository[]>("/api/repositories"),
   indexRepository: (url: string) =>
-    request<{ repository: Repository; job: Job }>("/api/repositories", { method: "POST", body: JSON.stringify({ url }) }),
+    request<{ repository: Repository; job: Job }>("/api/repositories", {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    }),
   reindex: (id: string) =>
-    request<{ repository: Repository; job: Job }>(`/api/repositories/${id}/reindex`, { method: "POST" }),
-  deleteRepository: (id: string) => request<null>(`/api/repositories/${id}`, { method: "DELETE" }),
+    request<{ repository: Repository; job: Job }>(
+      `/api/repositories/${id}/reindex`,
+      { method: "POST" },
+    ),
+  deleteRepository: (id: string) =>
+    request<null>(`/api/repositories/${id}`, { method: "DELETE" }),
   getJob: (id: string) => request<Job>(`/api/jobs/${id}`),
   meta: () => request<Meta>("/api/meta"),
-  listFiles: (id: string) => request<SourceFile[]>(`/api/repositories/${id}/files`),
+  listSnapshots: (id: string) =>
+    request<Snapshot[]>(`/api/repositories/${id}/snapshots`),
+  listFiles: (id: string) =>
+    request<SourceFile[]>(`/api/repositories/${id}/files`),
   getFile: (id: string, path: string) =>
-    request<SourceFileContent>(`/api/repositories/${id}/file?path=${encodeURIComponent(path)}`),
-  ask: (repositoryId: string, question: string) =>
+    request<SourceFileContent>(
+      `/api/repositories/${id}/file?path=${encodeURIComponent(path)}`,
+    ),
+  ask: (repositoryId: string, question: string, history: ChatTurn[] = []) =>
     request<ChatResponse>("/api/chat", {
       method: "POST",
-      body: JSON.stringify({ repository_id: repositoryId, question }),
+      body: JSON.stringify({ repository_id: repositoryId, question, history }),
     }),
   // Readiness answers 503 with a body when degraded, so read it directly.
-  readiness: async (): Promise<Readiness> => (await fetch(`${API_URL}/health/ready`)).json() as Promise<Readiness>,
+  readiness: async (): Promise<Readiness> =>
+    (await fetch(`${API_URL}/health/ready`)).json() as Promise<Readiness>,
 };
 
 export function isActive(job: Job | null | undefined): boolean {

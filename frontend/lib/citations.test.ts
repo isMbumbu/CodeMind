@@ -24,6 +24,10 @@ describe("linkifyCitations", () => {
     expect(linkifyCitations("[a.ts:3–9]")).toBe("[a.ts:3-9](#cite:a.ts:3-9)");
   });
 
+  it("accepts the non-breaking hyphen gpt-oss writes in line ranges", () => {
+    expect(linkifyCitations("[src/s.py:211\u2011218]")).toBe("[src/s.py:211-218](#cite:src%2Fs.py:211-218)");
+  });
+
   it("leaves code blocks, inline code and existing links alone", () => {
     const fenced = "```py\nx = d[key:1]\nprint([a.py:1-2])\n```";
     expect(linkifyCitations(fenced)).toBe(fenced);

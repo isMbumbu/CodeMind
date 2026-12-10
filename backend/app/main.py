@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import chat, files, health, meta, repositories
+from app.api.routes import auth, chat, files, health, meta, repositories
 from app.core.config import get_settings
 from app.core.logging import configure_logging, request_id_var
 from app.core.providers import ConfigurationError
@@ -21,6 +21,8 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
+        # The session and visitor cookies travel with cross-origin requests from the frontend.
+        allow_credentials=True,
         allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID"],
@@ -50,6 +52,7 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=503, content={"detail": str(exc)})
 
     app.include_router(health.router)
+    app.include_router(auth.router, prefix="/api")
     app.include_router(repositories.router, prefix="/api")
     app.include_router(chat.router, prefix="/api")
     app.include_router(files.router, prefix="/api")

@@ -2,10 +2,13 @@ import logging
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_viewer, readable_repository, require_user
 from app.api.schemas import CreateRepositoryRequest, IndexingAccepted, JobOut, RepositoryOut, SnapshotOut
+from app.auth.service import Viewer
+from app.core.config import Settings, get_settings
 from app.core.providers import get_vector_store
 from app.db.models import IndexJob, JobStatus, Repository, Snapshot, utcnow
 from app.db.session import get_db
@@ -26,17 +29,21 @@ def _latest_job(db: Session, repository_id: uuid.UUID) -> IndexJob | None:
     ).first()
 
 
-def _repo_out(db: Session, repo: Repository) -> RepositoryOut:
+def _repo_out(db: Session, repo: Repository, viewer: Viewer, settings: Settings) -> RepositoryOut:
     out = RepositoryOut.model_validate(repo)
+    out.is_demo = repo.owner_id is None and not viewer.local
+    out.can_manage = viewer.can_manage(repo, settings.admin_github_logins)
     job = _latest_job(db, repo.id)
     out.latest_job = JobOut.model_validate(job) if job else None
+    snapshot = db.get(Snapshot, repo.active_snapshot_id) if repo.active_snapshot_id else None
+    out.search_mode = "none" if snapshot is None else "semantic" if snapshot.semantic_ready else "keyword"
     return out
 
 
-def _get_repo_or_404(db: Session, repository_id: uuid.UUID) -> Repository:
-    repo = db.get(Repository, repository_id)
-    if repo is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Repository not found.")
+def _manageable(db: Session, viewer: Viewer, settings: Settings, repository_id: uuid.UUID) -> Repository:
+    repo = readable_repository(db, viewer, repository_id)
+    if not viewer.can_manage(repo, settings.admin_github_logins):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the repository's owner can change it.")
     return repo
 
 
@@ -65,36 +72,59 @@ def create_repository(
     request: CreateRepositoryRequest,
     db: Session = Depends(get_db),
     dispatcher: JobDispatcher = Depends(get_job_dispatcher),
+    viewer: Viewer = Depends(require_user),
+    settings: Settings = Depends(get_settings),
 ) -> IndexingAccepted:
     try:
         ref = parse_github_url(request.url)
     except InvalidRepositoryUrl as exc:
         raise HTTPException(422, str(exc)) from exc
-    repo = db.scalars(select(Repository).where(Repository.full_name == ref.full_name)).first()
+    # Each user has their own copy (indexes are not shared). In local mode repositories have no
+    # owner, as before sign-in existed.
+    owner_id = viewer.user.id if viewer.user else None
+    owner_filter = Repository.owner_id == owner_id if owner_id else Repository.owner_id.is_(None)
+    repo = db.scalars(select(Repository).where(Repository.full_name == ref.full_name, owner_filter)).first()
     if repo is None:
-        repo = Repository(full_name=ref.full_name, name=ref.name, source_url=ref.html_url)
+        repo = Repository(owner_id=owner_id, full_name=ref.full_name, name=ref.name, source_url=ref.html_url)
         db.add(repo)
         db.commit()
     job = _start_indexing(db, repo, dispatcher)
-    return IndexingAccepted(repository=_repo_out(db, repo), job=JobOut.model_validate(job))
+    return IndexingAccepted(repository=_repo_out(db, repo, viewer, settings), job=JobOut.model_validate(job))
 
 
 @router.get("/repositories", response_model=list[RepositoryOut])
-def list_repositories(db: Session = Depends(get_db)) -> list[RepositoryOut]:
-    repos = db.scalars(select(Repository).order_by(Repository.created_at.desc())).all()
-    return [_repo_out(db, r) for r in repos]
+def list_repositories(
+    db: Session = Depends(get_db),
+    viewer: Viewer = Depends(get_viewer),
+    settings: Settings = Depends(get_settings),
+) -> list[RepositoryOut]:
+    """The viewer's own repositories, then the demos everyone can read."""
+    query = select(Repository).order_by(Repository.owner_id.is_(None), Repository.created_at.desc())
+    if not viewer.local:
+        mine = Repository.owner_id == viewer.user.id if viewer.user else None
+        query = query.where(
+            or_(Repository.owner_id.is_(None), mine) if mine is not None else Repository.owner_id.is_(None)
+        )
+    return [_repo_out(db, r, viewer, settings) for r in db.scalars(query).all()]
 
 
 @router.get("/repositories/{repository_id}", response_model=RepositoryOut)
-def get_repository(repository_id: uuid.UUID, db: Session = Depends(get_db)) -> RepositoryOut:
-    return _repo_out(db, _get_repo_or_404(db, repository_id))
+def get_repository(
+    repository_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    viewer: Viewer = Depends(get_viewer),
+    settings: Settings = Depends(get_settings),
+) -> RepositoryOut:
+    return _repo_out(db, readable_repository(db, viewer, repository_id), viewer, settings)
 
 
 @router.get("/repositories/{repository_id}/snapshots", response_model=list[SnapshotOut])
-def list_snapshots(repository_id: uuid.UUID, db: Session = Depends(get_db)) -> list[SnapshotOut]:
+def list_snapshots(
+    repository_id: uuid.UUID, db: Session = Depends(get_db), viewer: Viewer = Depends(get_viewer)
+) -> list[SnapshotOut]:
     """Indexed commits kept for the repository, newest first. Building snapshots are included
     while a job runs; `active` marks the one being served."""
-    repo = _get_repo_or_404(db, repository_id)
+    repo = readable_repository(db, viewer, repository_id)
     rows = db.scalars(
         select(Snapshot).where(Snapshot.repository_id == repo.id).order_by(Snapshot.created_at.desc())
     ).all()
@@ -113,10 +143,12 @@ def reindex_repository(
     repository_id: uuid.UUID,
     db: Session = Depends(get_db),
     dispatcher: JobDispatcher = Depends(get_job_dispatcher),
+    viewer: Viewer = Depends(require_user),
+    settings: Settings = Depends(get_settings),
 ) -> IndexingAccepted:
-    repo = _get_repo_or_404(db, repository_id)
+    repo = _manageable(db, viewer, settings, repository_id)
     job = _start_indexing(db, repo, dispatcher)
-    return IndexingAccepted(repository=_repo_out(db, repo), job=JobOut.model_validate(job))
+    return IndexingAccepted(repository=_repo_out(db, repo, viewer, settings), job=JobOut.model_validate(job))
 
 
 @router.delete("/repositories/{repository_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -124,8 +156,10 @@ def delete_repository(
     repository_id: uuid.UUID,
     db: Session = Depends(get_db),
     store: QdrantVectorStore = Depends(get_vector_store),
+    viewer: Viewer = Depends(require_user),
+    settings: Settings = Depends(get_settings),
 ) -> Response:
-    repo = _get_repo_or_404(db, repository_id)
+    repo = _manageable(db, viewer, settings, repository_id)
     latest = _latest_job(db, repo.id)
     if latest is not None and JobStatus(latest.status).is_active:
         raise HTTPException(status.HTTP_409_CONFLICT, "Wait for the running index job to finish.")
@@ -136,8 +170,8 @@ def delete_repository(
 
 
 @router.get("/jobs/{job_id}", response_model=JobOut, tags=["jobs"])
-def get_job(job_id: uuid.UUID, db: Session = Depends(get_db)) -> JobOut:
+def get_job(job_id: uuid.UUID, db: Session = Depends(get_db), viewer: Viewer = Depends(get_viewer)) -> JobOut:
     job = db.get(IndexJob, job_id)
-    if job is None:
+    if job is None or not viewer.can_read(job.repository):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Job not found.")
     return JobOut.model_validate(job)
