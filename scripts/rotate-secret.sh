@@ -6,6 +6,7 @@
 #   scripts/rotate-secret.sh CHAT_API_KEY        # Groq:   https://console.groq.com/keys
 #   scripts/rotate-secret.sh EMBEDDING_API_KEY   # Gemini: https://aistudio.google.com/apikey
 #   scripts/rotate-secret.sh GITHUB_CLIENT_SECRET
+#   scripts/rotate-secret.sh GITHUB_TOKEN        # optional: https://github.com/settings/tokens (no scopes)
 #   scripts/rotate-secret.sh SESSION_SECRET      # generated; signs everyone out
 #
 # Rotate = create the new key at the provider, run this, check it reports ready, then delete the
@@ -15,7 +16,7 @@ cd "$(dirname "$0")/.."
 
 name="${1:-}"
 case "$name" in
-  CHAT_API_KEY | EMBEDDING_API_KEY | OPENAI_API_KEY | GITHUB_CLIENT_SECRET | SESSION_SECRET) ;;
+  CHAT_API_KEY | EMBEDDING_API_KEY | OPENAI_API_KEY | GITHUB_CLIENT_SECRET | GITHUB_TOKEN | SESSION_SECRET) ;;
   *)
     sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
