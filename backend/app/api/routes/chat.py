@@ -6,7 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.answering.llm import ChatModel, LLMError
 from app.answering.service import answer_question
+from app.api.deps import get_viewer, readable_repository
 from app.api.schemas import ChatRequest, ChatResponse, Citation
+from app.auth.service import QuotaExceeded, Viewer, release_question, reserve_question
 from app.core.config import Settings, get_settings
 from app.core.providers import get_chat_model, get_embedder, get_keyword_cache, get_vector_store
 from app.db.models import Repository, Snapshot
@@ -35,14 +37,23 @@ def chat(
     chat_model: ChatModel = Depends(get_chat_model),
     settings: Settings = Depends(get_settings),
     keyword_cache: KeywordIndexCache = Depends(get_keyword_cache),
+    viewer: Viewer = Depends(get_viewer),
 ) -> ChatResponse:
-    repo = db.get(Repository, request.repository_id)
-    if repo is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Repository not found.")
+    repo = readable_repository(db, viewer, request.repository_id)
     snapshot = db.get(Snapshot, repo.active_snapshot_id) if repo.active_snapshot_id else None
     if snapshot is None:
         # Questions work as soon as a snapshot's files are saved; until then there is nothing to search.
         raise HTTPException(status.HTTP_409_CONFLICT, f"The repository is not ready (status: {repo.status}).")
+    # Count the question before spending model quota on it; give it back if answering fails.
+    try:
+        usage_id = reserve_question(db, viewer, settings)
+    except QuotaExceeded as exc:
+        code = (
+            status.HTTP_401_UNAUTHORIZED
+            if exc.code == "login_required"
+            else status.HTTP_429_TOO_MANY_REQUESTS
+        )
+        raise HTTPException(code, {"code": exc.code, "message": exc.message}) from exc
     try:
         retrieval = retrieve(
             db,
@@ -56,7 +67,11 @@ def chat(
         )
         answer = answer_question(request.question, retrieval.chunks, chat_model)
     except (EmbeddingError, LLMError) as exc:
+        release_question(db, usage_id)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    except Exception:
+        release_question(db, usage_id)
+        raise
     return ChatResponse(
         answer=answer.text,
         commit_sha=snapshot.commit_sha,

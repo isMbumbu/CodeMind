@@ -179,10 +179,24 @@ which method was used (`retrieval`, `retrieval_note`, `search_mode`). A re-index
 embedded repository keeps serving the old snapshot until the new one is complete. See
 [ADR 0005](docs/decisions/0005-serve-before-embedding.md).
 
+## Sign-in and quotas
+
+With `GITHUB_CLIENT_ID` set, visitors sign in with GitHub. The OAuth App requests no scopes, and
+no GitHub token is stored.
+
+- **Anonymous visitors** get 2 free questions (`ANON_FREE_QUESTIONS`) on demo repositories, and
+  cannot index.
+- **Signed-in users** index their own repositories, which are private to them, and ask up to
+  `USER_DAILY_QUESTIONS` (default 30) questions per rolling 24 hours.
+- **Limits are enforced by the API.** A failed answer is not counted.
+- **Local mode:** without `GITHUB_CLIENT_ID` everything works as before, with no sign-in and no
+  limits.
+
+See [ADR 0006](docs/decisions/0006-identity-and-quotas.md).
+
 ## Known limitations
 
-- Public GitHub repositories only. No authentication or per-user isolation yet, so do not expose
-  this deployment publicly.
+- Public GitHub repositories only (private repositories arrive with the GitHub App).
 - Retrieval is vector search, or keyword search while vectors are being built. They are not yet
   fused (hybrid). Chunks are line windows rather than functions or classes.
 - Citations list every chunk that was retrieved. The answer's inline references are not yet

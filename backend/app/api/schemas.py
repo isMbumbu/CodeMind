@@ -42,6 +42,8 @@ class RepositoryOut(BaseModel):
         description="How questions are answered now: no index yet, keyword search while vectors are"
         " being built, or semantic search",
     )
+    is_demo: bool = Field(default=False, description="Readable by everyone; managed by admins only")
+    can_manage: bool = Field(default=True, description="The viewer may re-index and delete it")
     latest_job: JobOut | None = None
 
 

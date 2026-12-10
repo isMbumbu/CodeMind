@@ -84,3 +84,40 @@ def test_snapshot_migration_carries_existing_indexes_over(tmp_path: Path) -> Non
     command.downgrade(config, "0001")
     with engine.connect() as conn:
         assert conn.execute(text("SELECT count(*) FROM chunks")).scalar_one() == 1
+
+
+def test_ownership_downgrade_keeps_demos_and_restores_global_names(tmp_path: Path) -> None:
+    import uuid
+
+    import pytest
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+
+    url = f"sqlite:///{tmp_path / 'owners.db'}"
+    config = Config(str(BACKEND / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND / "migrations"))
+    config.set_main_option("sqlalchemy.url", url)
+    command.upgrade(config, "head")
+    engine = create_engine(url)
+    user, demo, owned = (uuid.uuid4().hex for _ in range(3))
+    insert = (
+        "INSERT INTO repositories (id, owner_id, full_name, name, source_url, status, file_count,"
+        " chunk_count, created_at) VALUES"
+        " (:id, :owner, 'a/b', 'b', 'https://github.com/a/b', 'ready', 0, 0, '2026-12-10')"
+    )
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO users (id, github_id, login, created_at, last_login_at)"
+                " VALUES (:id, 1, 'ada', '2026-12-10', '2026-12-10')"
+            ),
+            {"id": user},
+        )
+        conn.execute(text(insert), {"id": demo, "owner": None})
+        conn.execute(text(insert), {"id": owned, "owner": user})  # same name, different owner: allowed
+
+    command.downgrade(config, "0003")
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT id FROM repositories")).scalars().all() == [demo]
+    with pytest.raises(IntegrityError), engine.begin() as conn:  # names are globally unique again
+        conn.execute(text(insert.replace(":owner, ", "").replace("owner_id, ", "")), {"id": uuid.uuid4().hex})

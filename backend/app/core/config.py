@@ -69,6 +69,27 @@ class Settings(BaseSettings):
     # (rows and vectors) after a successful index.
     snapshots_retained: int = Field(default=2, ge=1, le=20)
 
+    # Identity and quotas. Sign-in is GitHub OAuth; it is on when GITHUB_CLIENT_ID is set. Without
+    # it the API runs in local mode: one implicit user, no quotas, every repository manageable.
+    github_client_id: str = ""
+    github_client_secret: str = ""
+    # Secret for hashing visitor IP addresses. Required when sign-in is on.
+    session_secret: str = ""
+    # Where the browser lands after signing in, and the API's own public URL (OAuth callback).
+    frontend_url: str = "http://localhost:3000"
+    public_api_url: str = "http://localhost:8000"
+    # Set on deployments served over HTTPS so cookies are only sent over TLS.
+    cookie_secure: bool = False
+    session_days: int = Field(default=30, ge=1, le=365)
+    # Questions an anonymous visitor can ask in total before signing in (demo repositories only).
+    anon_free_questions: int = Field(default=2, ge=0)
+    # Backstop for visitors who clear cookies: anonymous questions per IP address per day (0: off).
+    anon_questions_per_ip_per_day: int = Field(default=10, ge=0)
+    # Questions a signed-in user can ask per rolling 24 hours (protects the shared model quota).
+    user_daily_questions: int = Field(default=30, ge=1)
+    # GitHub logins allowed to re-index and delete demo repositories.
+    admin_github_logins: list[str] = []
+
     # Retrieval. The threshold is uncalibrated until the retrieval evaluation runs.
     retrieval_top_k: int = Field(default=8, ge=1, le=50)
     min_relevance_score: float = Field(default=0.25, ge=0.0, le=1.0)
@@ -91,11 +112,20 @@ class Settings(BaseSettings):
     def _check_consistency(self) -> "Settings":
         if self.chunk_overlap >= self.chunk_lines:
             raise ValueError("CHUNK_OVERLAP must be smaller than CHUNK_LINES")
+        if self.auth_enabled and (not self.github_client_secret or len(self.session_secret) < 32):
+            raise ValueError(
+                "GITHUB_CLIENT_ID is set: GITHUB_CLIENT_SECRET and a SESSION_SECRET of at least"
+                " 32 characters are required too"
+            )
         if self.embedding_dimensions is None and self.embedding_model not in KNOWN_EMBEDDING_DIMENSIONS:
             raise ValueError(
                 f"Unknown embedding model {self.embedding_model!r}: set EMBEDDING_DIMENSIONS explicitly"
             )
         return self
+
+    @property
+    def auth_enabled(self) -> bool:
+        return bool(self.github_client_id)
 
     @property
     def vector_size(self) -> int:
