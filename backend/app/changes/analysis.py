@@ -353,7 +353,9 @@ def _route_changes(
             kind: RouteChangeKind = "handler_changed" if r.handler in changed else "reaches_changed"
             out[node.key] = RouteChange(node.key, r.method, r.path, r.file, r.line, kind, s.key)
     order = {"removed": 0, "added": 1, "handler_changed": 2, "reaches_changed": 3}
-    return sorted(out.values(), key=lambda r: (order[r.change], r.path, r.method))
+    # Routes declared in test code (fixture apps) are test data, not the application's API.
+    routes = [r for r in out.values() if not is_test_path(r.file)]
+    return sorted(routes, key=lambda r: (order[r.change], r.path, r.method))
 
 
 def _new_env(base: GraphIndex, head: GraphIndex) -> list[tuple[str, Evidence]]:

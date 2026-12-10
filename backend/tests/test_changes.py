@@ -172,3 +172,12 @@ def test_a_change_with_nothing_to_report_has_no_level() -> None:
     assert [(r.level, r.kind) for r in report.risks] == [("medium", "untested_change")]
     docs = run([FileChange("README.md", "modified", None, "a\n", "b\n", parse_patch("@@ -1 +1 @@\n-a\n+b"))])
     assert docs.symbols == [] and docs.risks == [] and docs.level is None
+
+
+def test_routes_declared_in_test_fixtures_are_not_reported() -> None:
+    fixture = "tests/fixtures/shop/main.py"
+    content = "app = FastAPI()\n@app.get('/shop')\ndef shop():\n    return 1\n"
+    report = run(
+        [FileChange(fixture, "added", None, None, content, parse_patch("@@ -0,0 +1,4 @@\n+a\n+b\n+c\n+d"))]
+    )
+    assert report.routes == [] and report.risks == []
