@@ -1,8 +1,11 @@
 # CodeMind
 
-CodeMind is a codebase intelligence platform. Connect a **public GitHub repository** and CodeMind
-indexes it at a specific commit. Ask questions and get answers grounded in retrieved code, with file
-paths, line ranges, and GitHub permalinks.
+CodeMind is an **architecture intelligence and change-risk analysis platform** for GitHub
+repositories. It indexes a **public repository** at a specific commit and builds a code graph from
+static analysis: definitions, calls, imports, API routes, frontend requests and tests. On that graph
+it reports what a pull request changes, what depends on the changed code, which routes, screens and
+tests reach it, and what may break, citing the line each finding rests on. Questions about the
+codebase are answered from retrieved code with line-level citations.
 
 > **Status: in active development.** This README describes what is implemented today. Planned work
 > is listed under [Roadmap](#roadmap) and is not claimed as working.
@@ -23,6 +26,20 @@ paths, line ranges, and GitHub permalinks.
   and deletion.
 - **PostgreSQL as the source of truth.** It stores files and chunks at the indexed commit. Qdrant
   is a derived index scoped by `repository_id` (see [ADR 0002](docs/decisions/0002-postgres-source-of-truth.md)).
+- **Change risk for pull requests.** Give a pull request number or link, or two commits, branches
+  or tags. CodeMind reads the change from GitHub and builds the code graph before and after it,
+  with the rest of the repository taken from the index. It reports:
+  - the definitions the change adds, modifies or removes, including changed signatures;
+  - what depends on them, up to three steps away, and the API routes and frontend code that reach
+    them;
+  - which tests reach the changed code, and which changed code no test reaches;
+  - risks from fixed rules, each citing its evidence: removed code still in use, moved files still
+    imported by their old path, removed routes still requested, requests to missing routes,
+    changed signatures whose callers were not updated, migrations, new environment variables and
+    dependency changes.
+
+  The report is also produced as Markdown for pasting into the pull request. No language model is
+  involved. See [ADR 0009](docs/decisions/0009-change-risk-analysis.md).
 - **Grounded Q&A.** Answers come from hybrid search: vector and keyword (BM25) results are fused by
   reciprocal rank. If a question names a definition, the code graph adds its code and callers. The
   answer is then written from those excerpts. When nothing relevant is found, CodeMind says so
@@ -177,6 +194,7 @@ celery -A app.worker.celery_app worker --loglevel=INFO
 | `GET` | `/api/repositories/{id}/graph/search?q=` | Find definitions and files by name |
 | `GET` | `/api/repositories/{id}/impact?target=` | Impact of changing a node (`sym:path#name`, `file:path` or `route:METHOD /path`) |
 | `GET` | `/api/repositories/{id}/trace?start=&depth=` | What a node runs, as a tree with evidence |
+| `POST` | `/api/repositories/{id}/changes` `{pull_request}` or `{base, head}` | Change-risk report of a pull request or commit range, with a Markdown rendering |
 | `GET` | `/health`, `/health/ready` | Liveness and dependency readiness |
 
 ## Configuration
@@ -241,23 +259,33 @@ See [ADR 0006](docs/decisions/0006-identity-and-quotas.md).
 - Static analysis does not see dynamic dispatch, dependency injection, reflection or code that
   frameworks call by registration. Inherited methods are resolved only through base classes
   defined in the repository. Method calls on values of unknown type are linked only when the
-  method name is unique in the repository (marked inferred). Only Python, JavaScript and
-  TypeScript are analysed. The analyzer is tested against a hand-checked answer key for one
-  fixture repository; its precision on other repositories has not been measured.
+  method name is unique in the repository (marked inferred). A property read without a call is
+  not seen as using it. Only Python, JavaScript and TypeScript are analysed. Graph precision and
+  recall are measured on two repositories ([results](docs/evaluation/README.md)).
+- Change-risk reports read the files outside the change at the indexed commit. When that commit
+  is behind the change's base, code added in between is missing from the report; it says so, with
+  the number of commits, and re-indexing fixes it. The analysis runs during the request: 10–50
+  seconds for 20–150 changed files here, mostly spent fetching files from GitHub. Each analysis
+  uses about 4 GitHub API requests (file contents are not counted); without `GITHUB_TOKEN` GitHub
+  allows 60 an hour. Risk rules have not been evaluated against labelled pull requests
+  yet: they are explained rules, not measured predictions.
 
 ## Roadmap
 
-1. **Code intelligence:** symbol-aware chunking using the definitions the analyzer already
-   extracts; fused keyword and vector retrieval; impact of a diff or pull request (comparing two
-   snapshots' graphs). The code graph itself is done (see above).
-2. **Agent:** OpenAI tool calling over `search_code`, `read_file`, `find_symbol`, `find_references`
+1. **Change risk:** a GitHub App that analyses each pull request and posts the report as a
+   comment; analyses in the background and stored for large changes; a labelled set of past pull
+   requests (for example ones later reverted or fixed) to measure the risk rules. The analysis
+   itself is done (see above).
+2. **Code intelligence:** symbol-aware chunking using the definitions the analyzer already
+   extracts. The code graph, hybrid retrieval and change impact are done.
+3. **Agent:** OpenAI tool calling over `search_code`, `read_file`, `find_symbol`, `find_references`
    and `get_dependencies`; citation verification; an "insufficient evidence" fallback; architecture,
    flow tracing, bug analysis and test generation modes.
-3. **Evaluation:** retrieval (hit@k, recall@k, MRR) and graph precision and recall are measured
+4. **Evaluation:** retrieval (hit@k, recall@k, MRR) and graph precision and recall are measured
    ([results](docs/evaluation/README.md)). Next: a second reviewer for the labels, larger
    repositories, and answer-level checks (citation validity, refusals). Only measured results are
    reported here.
-4. **Launch:** authentication and data isolation, rate limits, frontend components, CI, and the
+5. **Launch:** authentication and data isolation, rate limits, frontend components, CI, and the
    full stack in Compose.
 
 ## License
