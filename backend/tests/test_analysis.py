@@ -362,3 +362,32 @@ def test_functions_in_a_named_object_literal_are_methods_of_it() -> None:
     assert ("sym:ui/Page.tsx#Page", "sym:lib/api.ts#api.meta") in calls
     assert ("sym:lib/api.ts#api.graph", "sym:lib/api.ts#request") in calls
     assert ("sym:ui/Page.tsx#Page", "sym:lib/api.ts#api.graph") not in calls
+
+
+def test_requests_from_any_test_client_name_in_test_files_reach_the_route() -> None:
+    graph = analyze(
+        {
+            "api/main.py": "app = FastAPI()\n@app.post('/logout')\ndef logout():\n    return None\n",
+            "tests/test_auth.py": "def test_logout(browser):\n    browser.post('/logout')\n",
+            # Outside tests a dict-like .get("/x") is not taken for a request.
+            "api/cache.py": "def lookup(store):\n    return store.get('/logout')\n",
+        }
+    )
+    requests = {(e.source, e.target) for e in graph.edges if e.kind == "http_request"}
+    assert requests == {("sym:tests/test_auth.py#test_logout", "route:POST /logout")}
+
+
+def test_imports_resolve_under_the_importers_source_root_not_a_nested_fixture() -> None:
+    graph = analyze(
+        {
+            "backend/app/main.py": "def create_app():\n    return 1\napp = create_app()\n",
+            "backend/tests/conftest.py": "from app.main import app\n",
+            # A fixture project inside the tests, with its own `app` package.
+            "backend/tests/fixtures/shop/backend/app/main.py": "app = 2\n",
+            "backend/tests/fixtures/shop/backend/tests/test_shop.py": "from app.main import app\n",
+        }
+    )
+    imports = {(e.source, e.target) for e in graph.edges if e.kind == "imports"}
+    assert ("file:backend/tests/conftest.py", "file:backend/app/main.py") in imports
+    fixture = "backend/tests/fixtures/shop/backend"
+    assert (f"file:{fixture}/tests/test_shop.py", f"file:{fixture}/app/main.py") in imports

@@ -16,7 +16,8 @@ from typing import Any
 
 # Bump when an analyzer's output changes, so facts stored for unchanged files are re-extracted.
 # v2: decorators on definitions; test-client requests. v3: super() calls; object-literal methods.
-ANALYZER_VERSION = "facts-v3"
+# v4: requests from any test-client name in test files.
+ANALYZER_VERSION = "facts-v4"
 
 
 @dataclass(frozen=True)
