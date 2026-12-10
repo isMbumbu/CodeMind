@@ -17,6 +17,7 @@ from enum import StrEnum
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -108,7 +109,10 @@ class Repository(Base):
     __tablename__ = "repositories"
     # Each user has their own repositories (indexes are not shared between users). Repositories
     # without an owner are demos: readable by everyone, including anonymous visitors.
-    __table_args__ = (UniqueConstraint("owner_id", "full_name", name="uq_repositories_owner_full_name"),)
+    __table_args__ = (
+        UniqueConstraint("owner_id", "full_name", name="uq_repositories_owner_full_name"),
+        CheckConstraint("NOT (demo AND private)", name="ck_repositories_private_never_demo"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     owner_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
@@ -129,6 +133,9 @@ class Repository(Base):
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Readable by everyone, signed in or not. Only admins publish a repository as a demo (never a
+    # private one); having no owner does not make a repository public.
+    demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
     # Private repositories are read through a GitHub App installation, always have an owner, and
     # their code is never sent to a hosted model (app/core/privacy.py).
     private: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())

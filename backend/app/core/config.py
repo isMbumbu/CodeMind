@@ -97,11 +97,11 @@ class Settings(BaseSettings):
     expose_docs: bool | None = None
     session_days: int = Field(default=30, ge=1, le=365)
     # Questions an anonymous visitor can ask in total before signing in (demo repositories only).
-    anon_free_questions: int = Field(default=2, ge=0)
+    anon_free_questions: int = Field(default=1, ge=0)
     # Backstop for visitors who clear cookies: anonymous questions per IP address per day (0: off).
     anon_questions_per_ip_per_day: int = Field(default=10, ge=0)
     # Questions a signed-in user can ask per rolling 24 hours (protects the shared model quota).
-    user_daily_questions: int = Field(default=30, ge=1)
+    user_daily_questions: int = Field(default=4, ge=1)
     # The owner(s): unlimited questions, exempt from rate limits, manage demo repositories and the
     # GitHub App. ADMIN_GITHUB_IDS (GitHub's permanent numeric user ids) is the safe form: a login can
     # be renamed and then claimed by someone else. When ids are set, logins are ignored.

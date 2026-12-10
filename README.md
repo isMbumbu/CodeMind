@@ -244,11 +244,17 @@ embedded repository keeps serving the old snapshot until the new one is complete
 With `GITHUB_CLIENT_ID` set, visitors sign in with GitHub. The OAuth App requests no scopes, and
 no GitHub token is stored.
 
-- **Anonymous visitors** get 2 free questions (`ANON_FREE_QUESTIONS`) on demo repositories, and
+- **Anonymous visitors** get 1 free question (`ANON_FREE_QUESTIONS`) on demo repositories, and
   cannot index.
 - **Signed-in users** index their own repositories, which are private to them, and ask up to
-  `USER_DAILY_QUESTIONS` (default 30) questions per rolling 24 hours.
-- **The owner** (`ADMIN_GITHUB_LOGINS`) has unlimited questions and manages the demo repositories.
+  `USER_DAILY_QUESTIONS` (default 4) questions per rolling 24 hours.
+- **The owner** (`ADMIN_GITHUB_IDS`) has unlimited questions and manages the demo repositories.
+- **Demos are an admin's explicit choice** (`POST /api/repositories/{id}/demo`), never a private
+  repository. A repository without an owner (indexed in local mode, before sign-in) is not public.
+  Only admins see it, so they can publish or delete it.
+- **Conversations** are kept in the browser, separately for each account. Signing out, or another
+  account signing in on the same browser, shows none of them. The server stores no question text,
+  only a timestamp per question for the limits.
 - **Limits are enforced by the API.** A failed answer is not counted.
 - **Local mode:** without `GITHUB_CLIENT_ID` everything works as before, with no sign-in and no
   limits.

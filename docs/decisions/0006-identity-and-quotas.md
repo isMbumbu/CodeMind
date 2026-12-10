@@ -12,8 +12,8 @@ shared limits:
 
 The product decision, made by the owner:
 
-- an anonymous visitor can ask **2 free questions** on demo repositories, then must sign in;
-- signed-in users have a **daily cap** (30 questions by default);
+- an anonymous visitor can ask **1 free question** on demo repositories, then must sign in (2 until 2026-12-11);
+- signed-in users have a **daily cap** (4 questions by default; 30 until 2026-12-11);
 - anonymous visitors **cannot index**, because indexing is the expensive operation;
 - **each user has their own repositories**. Indexes are not shared between users, even for the
   same public repository. This was chosen over the alternative of sharing one index per public

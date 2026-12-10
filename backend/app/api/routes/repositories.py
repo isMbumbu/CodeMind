@@ -2,7 +2,8 @@ import logging
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import func, or_, select
+from pydantic import BaseModel
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_viewer, rate_limit, readable_repository, require_user
@@ -31,7 +32,7 @@ def _latest_job(db: Session, repository_id: uuid.UUID) -> IndexJob | None:
 
 def repo_out(db: Session, repo: Repository, viewer: Viewer, settings: Settings) -> RepositoryOut:
     out = RepositoryOut.model_validate(repo)
-    out.is_demo = repo.owner_id is None and not viewer.local
+    out.is_demo = repo.demo and not viewer.local
     out.can_manage = viewer.can_manage(repo)
     out.answers_available = not repo.private or settings.chat_is_local
     job = _latest_job(db, repo.id)
@@ -124,14 +125,46 @@ def list_repositories(
     viewer: Viewer = Depends(get_viewer),
     settings: Settings = Depends(get_settings),
 ) -> list[RepositoryOut]:
-    """The viewer's own repositories, then the demos everyone can read."""
-    query = select(Repository).order_by(Repository.owner_id.is_(None), Repository.created_at.desc())
+    """The viewer's own repositories, then the demos everyone can read (admins also see repositories
+    without an owner, so they can publish or delete them)."""
+    query = select(Repository).order_by(Repository.demo, Repository.created_at.desc())
     if not viewer.local:
-        mine = Repository.owner_id == viewer.user.id if viewer.user else None
-        query = query.where(
-            or_(Repository.owner_id.is_(None), mine) if mine is not None else Repository.owner_id.is_(None)
-        )
+        visible: list[ColumnElement[bool]] = [Repository.demo.is_(True)]
+        if viewer.user is not None:
+            visible.append(Repository.owner_id == viewer.user.id)
+            if viewer.admin:
+                visible.append(Repository.owner_id.is_(None))
+        query = query.where(or_(*visible))
     return [repo_out(db, r, viewer, settings) for r in db.scalars(query).all()]
+
+
+class DemoRequest(BaseModel):
+    demo: bool
+
+
+@router.post("/repositories/{repository_id}/demo", response_model=RepositoryOut)
+def set_demo(
+    repository_id: uuid.UUID,
+    request: DemoRequest,
+    db: Session = Depends(get_db),
+    viewer: Viewer = Depends(get_viewer),
+    settings: Settings = Depends(get_settings),
+) -> RepositoryOut:
+    """Publish a repository to everyone as a demo, or stop. Admins only; never a private one."""
+    repo = readable_repository(db, viewer, repository_id)
+    if not viewer.admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only an admin can publish demos.")
+    if request.demo and repo.private:
+        raise HTTPException(status.HTTP_409_CONFLICT, "A private repository can never be a demo.")
+    repo.demo = request.demo
+    db.commit()
+    logger.info(
+        "%s %s demo %s",
+        viewer.user.login if viewer.user else "?",
+        "published" if request.demo else "withdrew",
+        repo.full_name,
+    )
+    return repo_out(db, repo, viewer, settings)
 
 
 @router.get("/repositories/{repository_id}", response_model=RepositoryOut)
