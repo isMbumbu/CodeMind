@@ -85,7 +85,14 @@ class OpenAIEmbedder:
             except openai.OpenAIError as exc:
                 logger.exception("Embedding request failed (batch of %d)", len(batch))
                 raise EmbeddingError(f"Embedding provider error: {type(exc).__name__}") from exc
-            ordered = sorted(response.data, key=lambda item: item.index)
+            # Items carry an `index`; some compatible APIs (Gemini) omit it on some items. The
+            # response is in input order either way, so sort only when every index is present.
+            data = list(response.data)
+            ordered = (
+                sorted(data, key=lambda item: item.index)
+                if all(isinstance(i.index, int) for i in data)
+                else data
+            )
             if len(ordered) != len(batch) or any(len(item.embedding) != self.dimension for item in ordered):
                 raise EmbeddingError(
                     f"Embedding provider returned vectors of an unexpected size (expected {self.dimension})"

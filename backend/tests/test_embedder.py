@@ -111,3 +111,16 @@ def test_paces_requests_under_a_per_minute_token_quota() -> None:
     assert len(vectors) == 10
     assert all(sum(get_tokenizer("x").count(t) for t in r) <= 800 for r in api.requests)
     assert len(api.requests) > 1 and slept and sum(slept) >= 60
+
+
+def test_missing_item_indexes_keep_response_order() -> None:
+    class NoIndexAPI(FakeEmbeddingsAPI):
+        def create(self, *, model: str, input: list[str], **kwargs: Any) -> Any:
+            data = [
+                SimpleNamespace(index=None if i else 0, embedding=[float(len(t))])
+                for i, t in enumerate(input)
+            ]
+            return SimpleNamespace(data=data)
+
+    texts = ["a", "bbb", "cc"]
+    assert make_embedder(NoIndexAPI()).embed(texts) == [[1.0], [3.0], [2.0]]
