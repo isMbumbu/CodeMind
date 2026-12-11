@@ -7,6 +7,63 @@ These numbers come from small, hand-labelled sets: 37 retrieval questions and 30
 across two repositories. One question moves a repository's hit rate by 5–6 points. Read
 differences of that size as ties.
 
+## Update (day 4): chunking by definition and neighbouring chunks did not help
+
+**Change tested:** `symbol_chunks` (`backend/app/ingestion/chunking.py`) cuts analysed files only
+between definitions. A function or class that fits the budget (80 lines, 1,200 tokens) is never
+split, small neighbours merge, a large class splits between its methods, and only a single
+oversized definition falls back to windows. It is enabled with `CHUNKING_STRATEGY=symbol`.
+
+**Method:** CodeMind was indexed at the datasets' commit (`02fb288`) once with each strategy,
+using `python -m app.evaluation.reindex`. Both sets were run against each index. Re-indexing with
+windows reproduced the earlier baseline exactly (hybrid recall 0.975, MRR 0.711).
+
+| Hybrid retrieval (what chat uses) | Windows | Definitions |
+|---|---|---|
+| Main set (20): recall | 0.975 | 0.925 |
+| Main set: MRR | 0.711 | 0.708 |
+| Main set: MRR with graph | 0.780 | 0.802 |
+| Held-out (15): hit = recall | 0.800 | 0.733 |
+| Held-out: MRR | 0.585 | 0.547 |
+
+**Why it lost:** tighter chunks are more precise, but an 80-line window sometimes spans two
+labelled places that are near each other. In c01, `fetch.py:1-80` covered both the clone
+settings (30–46) and the start of `GitCloneFetcher` (57–101). With definition chunks, the class
+became its own chunk and fell outside the top 8. The held-out set shows the same direction, with
+one more question missed.
+
+**Decision:** windows stay the default (`CHUNKING_STRATEGY=window`). The window index signature is
+unchanged, so existing snapshots are reused. Definition chunks remain available for repositories
+of mostly large functions. This was measured on one repository, by the author, with small sets
+(20 + 15). It is a reason not to switch, not proof that definition chunking is worse in general.
+
+Results: `results/2026-12-11-codemind{,-heldout}-{window,symbol}-chunks.json`.
+
+### Neighbouring chunks: also no gain, not built
+
+The obvious follow-up was to send, with each top hit, the chunk next to it in the same file. It
+was measured on window chunks before writing any product code, with a throwaway script that
+reorders the hybrid results and then applies the same excerpt limit (8) and token budget (4,500)
+as chat. The budget is the constraint: answers already use about 4,000 of the 4,500 tokens
+(mean 4,042 on the main set, 3,808 held-out), so every neighbour displaces a lower-ranked hit.
+
+| Variant (hybrid + graph) | Main recall | Main MRR | Held-out hit | Held-out MRR |
+|---|---|---|---|---|
+| None (current) | 0.975 | 0.780 | 0.800 | 0.585 |
+| Next chunk of top 1 | 0.975 | 0.780 | 0.800 | 0.585 |
+| Next chunk of top 2 | 0.925 | 0.773 | 0.800 | 0.585 |
+| Next chunk of top 3 | 0.925 | 0.773 | 0.733 | 0.576 |
+| Both neighbours of top 1 | 0.925 | 0.765 | 0.800 | 0.573 |
+
+No variant beats the current behaviour, so none was built. The baseline row reproduces the
+published numbers exactly. With windows that already overlap by 10 lines, the displaced hits are
+worth more than the extra context. The question is open again only if the budget grows, for
+example with a paid tier or a local model.
+
+Script: [`experiments/2026-12-11-neighbour-chunks.py`](experiments/2026-12-11-neighbour-chunks.py).
+Copy it into the api container and run it with `PYTHONPATH=/app python <script> <dataset.json>...`,
+with the repository indexed at the dataset's commit.
+
 ## Update (day 3): held-out questions, fusion fix, graph fixes
 
 After the first run, three fixes followed. The method for the first one was set in advance:
@@ -207,4 +264,9 @@ docker compose exec -T api python -m app.evaluation.run app/evaluation/datasets/
 ```
 
 The repository must be indexed at the dataset's commit with complete vectors; the harness refuses
-otherwise. It calls no chat model and takes about 5 seconds per dataset.
+otherwise. To index it at that commit (the same pipeline as users' indexing, pinned to the commit):
+
+```bash
+docker compose exec -T worker python -m app.evaluation.reindex app/evaluation/datasets/codemind.json
+```
+ It calls no chat model and takes about 5 seconds per dataset.

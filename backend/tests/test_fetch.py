@@ -55,6 +55,24 @@ def test_only_indexable_files_are_downloaded_and_checked_out(source_repo: Path) 
         assert not (checkout.root / "logo.png").exists() and logo
 
 
+def test_a_pinned_commit_is_checked_out_instead_of_the_head(source_repo: Path) -> None:
+    first = git(source_repo, "rev-parse", "HEAD").strip()
+    (source_repo / "src/app.py").write_text("def main() -> None:\n    print('changed')\n")
+    (source_repo / "src/new.py").write_text("B = 2\n")
+    git(source_repo, "add", "-A")
+    git(source_repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "second")
+    fetcher = GitCloneFetcher(timeout_seconds=60, max_file_bytes=1_000, allow_local=True, commit=first)
+    with fetcher(LocalRef(f"file://{source_repo}")) as checkout:  # type: ignore[arg-type]
+        assert checkout.commit_sha == first
+        assert "print('hi')" in (checkout.root / "src/app.py").read_text()
+        assert not (checkout.root / "src/new.py").exists()
+
+
+def test_a_pinned_commit_must_be_a_full_sha() -> None:
+    with pytest.raises(ValueError):
+        GitCloneFetcher(commit="02fb288")
+
+
 def test_clone_errors_are_user_facing(tmp_path: Path) -> None:
     fetcher = GitCloneFetcher(timeout_seconds=30, allow_local=True)
     with pytest.raises(FetchError), fetcher(LocalRef(f"file://{tmp_path / 'missing'}")):  # type: ignore[arg-type]

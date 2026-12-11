@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     chunk_lines: int = Field(default=80, ge=5)
     chunk_overlap: int = Field(default=10, ge=0)
     chunk_max_tokens: int = Field(default=1200, ge=100, le=8000)
+    # "symbol": analysed files (Python, TypeScript, JavaScript) are cut only between definitions.
+    # Off by default: on the CodeMind retrieval set it did not beat windows (docs/evaluation).
+    chunking_strategy: Literal["window", "symbol"] = "window"
 
     # Ingestion limits protect cost and the worker; exceeding one fails the job clearly.
     max_file_bytes: int = Field(default=500_000, ge=1_000)

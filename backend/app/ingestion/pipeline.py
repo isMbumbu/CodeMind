@@ -34,7 +34,7 @@ from app.db.models import (
 from app.embeddings.base import Embedder, EmbeddingError
 from app.github_app.api import GitHubAppError
 from app.github_app.service import AppNotConfigured, InstallationTokens, InstallationUnavailable
-from app.ingestion.chunking import window_chunks
+from app.ingestion.chunking import Definition, symbol_chunks, window_chunks
 from app.ingestion.fetch import FetchError, RepositoryFetcher
 from app.ingestion.files import IngestionLimitExceeded, SourceDocument, collect_source_files
 from app.ingestion.tokens import Tokenizer
@@ -90,13 +90,15 @@ def embedding_input(chunk: Chunk) -> str:
 
 # Bump when chunking or `embedding_input` changes, so old chunks and vectors are not reused.
 CHUNKER_VERSION = "window-v1"
+# Symbol chunks follow the analyser's definitions, so its version is part of the chunker's.
+SYMBOL_CHUNKER_VERSION = f"symbol-v1+analyzer-{ANALYZER_VERSION}"
 
 
 def index_signature(settings: Settings, embedder: Embedder, store: QdrantVectorStore) -> str:
     """Everything that decides which files are indexed, where chunks start and end, and what
     their vectors are. Two snapshots with the same signature have interchangeable chunks."""
     parts = {
-        "chunker": CHUNKER_VERSION,
+        "chunker": SYMBOL_CHUNKER_VERSION if settings.chunking_strategy == "symbol" else CHUNKER_VERSION,
         "chunk_lines": settings.chunk_lines,
         "chunk_overlap": settings.chunk_overlap,
         "chunk_max_tokens": settings.chunk_max_tokens,
@@ -271,13 +273,27 @@ def _build_snapshot(
                 copied_from[chunk.id] = old.id
                 chunks.append(chunk)
         else:
-            for piece in window_chunks(
-                doc.content,
-                max_lines=deps.settings.chunk_lines,
-                overlap=deps.settings.chunk_overlap,
-                max_tokens=deps.settings.chunk_max_tokens,
-                tokenizer=deps.tokenizer,
-            ):
+            facts = file_facts.get(doc.path)
+            cfg = deps.settings
+            pieces = (
+                symbol_chunks(
+                    doc.content,
+                    [Definition(s.qualname, s.start_line, s.end_line, s.parent) for s in facts.symbols],
+                    max_lines=cfg.chunk_lines,
+                    overlap=cfg.chunk_overlap,
+                    max_tokens=cfg.chunk_max_tokens,
+                    tokenizer=deps.tokenizer,
+                )
+                if cfg.chunking_strategy == "symbol" and facts is not None and facts.symbols
+                else window_chunks(
+                    doc.content,
+                    max_lines=cfg.chunk_lines,
+                    overlap=cfg.chunk_overlap,
+                    max_tokens=cfg.chunk_max_tokens,
+                    tokenizer=deps.tokenizer,
+                )
+            )
+            for piece in pieces:
                 chunks.append(
                     _new_chunk(source_file, piece.start_line, piece.end_line, piece.token_count, piece.text)
                 )

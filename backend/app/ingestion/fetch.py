@@ -3,6 +3,7 @@ can supply a local directory instead of cloning from GitHub."""
 
 import base64
 import os
+import re
 import subprocess
 import tempfile
 from collections.abc import Iterator
@@ -114,13 +115,24 @@ class GitCloneFetcher:
     only files the indexer can use are checked out, so images, videos, fonts, archives and
     other assets are never transferred. On asset-heavy repositories this is most of the
     download.
+
+    `commit` pins the checkout to one full commit SHA instead of the default branch's head
+    (evaluation datasets are labelled at a fixed commit). Users always index the head.
     """
 
     def __init__(
-        self, timeout_seconds: int = 180, *, max_file_bytes: int = 500_000, allow_local: bool = False
+        self,
+        timeout_seconds: int = 180,
+        *,
+        max_file_bytes: int = 500_000,
+        allow_local: bool = False,
+        commit: str | None = None,
     ) -> None:
+        if commit is not None and not re.fullmatch(r"[0-9a-f]{40}", commit):
+            raise ValueError("commit must be a full 40-character SHA")
         self.timeout_seconds = timeout_seconds
         self.max_file_bytes = max_file_bytes
+        self.commit = commit
         # Tests clone from a local path; production never allows the file protocol.
         self._config = list(_GIT_CONFIG)
         if allow_local:
@@ -163,16 +175,30 @@ class GitCloneFetcher:
                     str(target),
                     env=auth,
                 )
-                sha = self._git("rev-parse", "HEAD", cwd=target).decode().strip()
-                entries = parse_ls_tree(self._git("ls-tree", "-r", "-z", "HEAD", cwd=target))
+                rev = "HEAD"
+                if self.commit is not None:
+                    self._git(
+                        "fetch",
+                        "--depth",
+                        "1",
+                        "--no-tags",
+                        f"--filter=blob:limit={self.max_file_bytes + 1}",
+                        "origin",
+                        self.commit,
+                        cwd=target,
+                        env=auth,
+                    )
+                    rev = self.commit
+                sha = self._git("rev-parse", rev, cwd=target).decode().strip()
+                entries = parse_ls_tree(self._git("ls-tree", "-r", "-z", rev, cwd=target))
                 missing = parse_missing(
-                    self._git("rev-list", "--objects", "--missing=print", "HEAD", cwd=target)
+                    self._git("rev-list", "--objects", "--missing=print", rev, cwd=target)
                 )
                 wanted = select_indexable(entries, missing=missing)
                 if wanted:
                     self._git(
                         "checkout",
-                        "HEAD",
+                        rev,
                         "--pathspec-from-file=-",
                         "--pathspec-file-nul",
                         cwd=target,
