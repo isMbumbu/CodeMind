@@ -5,10 +5,11 @@ Vector and keyword search find text that resembles the question. A question such
 calls it. For every definition the question names in code form (backticks, snake_case, camelCase,
 PascalCase, dotted or with "()"), this module adds:
 
-- the chunks holding the definition and a few of its call sites, so the answer can cite them
-  like any other excerpt;
-- short facts from static analysis (callers, the route it handles, tests that call it), each with
-  a file and line.
+- the chunks holding the definition, the next steps of its call path (what it calls, through
+  frontend requests to the route handlers that serve them) and a few of its call sites, so the
+  answer can cite them like any other excerpt;
+- short facts from static analysis (what it calls, its callers, the route it handles, tests that
+  call it), each with a file and line.
 
 Plain words are never matched to definitions ("chat" stays a word), so ordinary questions are
 unchanged.
@@ -25,7 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.analysis.graph import is_test_path
-from app.analysis.queries import GraphIndex
+from app.analysis.queries import GraphIndex, TraceNode, trace
 from app.db.models import Chunk
 from app.retrieval.search import RetrievedChunk
 
@@ -33,6 +34,12 @@ MAX_NAMED = 3  # definitions per question
 MAX_CANDIDATES = 3  # a name defined in more places than this is too ambiguous to add
 MAX_CALL_SITES = 3  # call-site excerpts per definition
 MAX_LISTED = 8  # callers listed in the facts
+MAX_PATH_STEPS = 3  # call-path definitions added per named definition
+PATH_DEPTH = 3  # how far along the call path steps are taken from
+# Edges that move along a path. `contains` (a class and its methods) is structure, not a step.
+PATH_KINDS = frozenset({"calls", "renders", "http_request", "handles"})
+# Definitions that run code. A call to a class only constructs it (a model, an enum, an error).
+STEP_KINDS = frozenset({"function", "method", "variable"})
 GRAPH_SHARE = 0.6  # of the excerpt budget, when search also found something
 
 _BACKTICK = re.compile(r"`([^`\s]+)`")
@@ -72,6 +79,37 @@ def find_definitions(index: GraphIndex, name: str) -> list[str]:
     found.sort()
     non_test = [f for f in found if not f[0]]
     return [f[3] for f in (non_test or found)]
+
+
+def path_steps(index: GraphIndex, key: str, limit: int = MAX_PATH_STEPS) -> list[TraceNode]:
+    """The definitions most worth reading on the call path from `key`: nearest steps first and,
+    at the same distance, the larger definitions first (they do the work; small helpers and
+    constructors rarely explain a path). Calls that only construct a class, tests and nodes
+    without code are skipped; a route is passed through to the handler that serves it, and a
+    component or class to the methods it contains."""
+    root, _ = trace(index, key, max_depth=PATH_DEPTH)
+    candidates: list[tuple[int, int, int, TraceNode]] = []
+    frontier = [(child, 1) for child in root.children]
+    order = 0
+    while frontier:
+        node, depth = frontier.pop(0)
+        if node.repeated or node.evidence is None:
+            continue
+        if node.evidence.kind == "contains":  # a component's or class's own methods: look inside
+            frontier.extend((child, depth) for child in node.children)
+            continue
+        if node.evidence.kind not in PATH_KINDS:
+            continue
+        frontier.extend((child, depth + 1) for child in node.children)
+        located = index.graph.symbols.get(node.key)
+        if located is None:  # a route: its handler is the next step
+            continue
+        path, symbol = located
+        if symbol.kind in STEP_KINDS and not is_test_path(path):
+            order += 1
+            candidates.append((depth, -(symbol.end_line - symbol.start_line), order, node))
+    candidates.sort(key=lambda c: c[:3])
+    return [c[3] for c in candidates[:limit]]
 
 
 def _chunks_at(
@@ -145,8 +183,21 @@ def graph_context(db: Session, index: GraphIndex, snapshot_id: uuid.UUID, questi
             )
             routes = [e.source for e in incoming if e.kind == "handles"]
 
+            steps = path_steps(index, key)
+            for step in steps:
+                step_path, step_symbol = index.graph.symbols[step.key]
+                first = step_symbol.start_line
+                add(_chunks_at(db, snapshot_id, step_path, first, first, 1), name)
+
             where = f"{path}:{symbol.start_line}-{symbol.end_line}"
             fact = f"`{symbol.qualname}` ({symbol.kind}) is defined at {where}."
+            if steps:
+                listed = ", ".join(
+                    f"{_label(index, s.key)} via {s.evidence.kind} at {s.evidence.path}:{s.evidence.line}"
+                    for s in steps
+                    if s.evidence is not None
+                )
+                fact += f" Its call path continues to: {listed}."
             if callers:
                 listed = ", ".join(
                     f"{_label(index, e.source).split(' (')[0]} ({e.path}:{e.line}, {e.kind}, {e.confidence})"

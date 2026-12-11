@@ -366,6 +366,9 @@ private code is never sent to a hosted model. Public repositories work with any 
 - Answer quality is measured on one repository only, and the runs are partial (24 of 25 baseline,
   12 of 25 after the line-number change) because of the free model's daily token limit. The
   labelled sets are small and were labelled by one author.
+- Questions that follow a call path across several functions are answered less well: search
+  found 42% of the steps on a [call-path set](docs/evaluation/call-paths.md), against 97.5% of
+  single-place answers. Calls through typed parameters are not linked yet.
 - Each answer is one search followed by one model call. When the first results are incomplete, it
   does not search again; it says what the excerpts do not show.
 - Static analysis does not see dynamic dispatch, dependency injection, reflection or code that
