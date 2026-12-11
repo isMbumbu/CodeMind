@@ -51,7 +51,10 @@ A greeting or a question about what you can do gets one or two plain sentences, 
 
 Grounding rules:
 - State as fact only what the excerpts show. Never invent files, symbols, dependencies or behaviour.
-- Cite every factual claim inline as [path:start-end], using the exact paths and line ranges given.
+- Cite every factual claim inline as [path:start-end]: always the full path from the excerpt's
+  "---" header, then the line numbers, e.g. [src/app/auth.py:42-48]. Never cite numbers alone.
+  Each excerpt line starts with its line number in the file ("42| "): cite those numbers, and
+  leave the prefixes out of any code you quote.
 - If the excerpts do not contain what the question needs, say so plainly and suggest what to ask instead.
 - "Code graph facts", when given, come from static analysis of the same commit (which definitions
   call, render or import which): you may state them, citing the file and line they give.
@@ -127,8 +130,18 @@ def _is_off_topic(text: str) -> bool:
     return text.strip().strip("*`.\"' ").upper().startswith(OFF_TOPIC)
 
 
+def number_lines(text: str, start: int) -> str:
+    """Prefix each line with its line number in the file, so citations need no counting."""
+    lines = text.split("\n")
+    width = len(str(start + len(lines) - 1))
+    return "\n".join(f"{start + i:>{width}}| {line}" for i, line in enumerate(lines))
+
+
 def format_context(chunks: list[RetrievedChunk]) -> str:
-    return "\n\n".join(f"--- {c.path}:{c.start_line}-{c.end_line} ({c.language})\n{c.text}" for c in chunks)
+    return "\n\n".join(
+        f"--- {c.path}:{c.start_line}-{c.end_line} ({c.language})\n{number_lines(c.text, c.start_line)}"
+        for c in chunks
+    )
 
 
 # Some models (gpt-oss) cite with their own brackets, e.g. 【src/a.py:1-49】 or 【src/a.py:1-49†L3】.
