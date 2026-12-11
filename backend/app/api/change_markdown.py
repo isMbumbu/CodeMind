@@ -57,6 +57,18 @@ def render(report: ChangeReportOut, source_url: str) -> str:
         f"{len(report.symbols)} changed definitions · {len(report.dependents)} dependents"
     )
 
+    review = report.review
+    if review:
+        out += ["", f"**{review.headline}.** " + " ".join(review.reasons)]
+        if review.confirmed:
+            out += ["", "### Checked and fine", ""]
+            out += [f"- ✅ {c}" for c in review.confirmed]
+        if review.checklist:
+            out += ["", "### What to verify", ""]
+            for item in review.checklist:
+                cite = f" ({links.evidence(item.evidence)})" if item.evidence else ""
+                out.append(f"- [ ] {item.text}{cite}")
+
     if report.risks:
         out += ["", "### Risks", ""]
         for risk in report.risks:

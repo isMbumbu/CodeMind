@@ -1,4 +1,4 @@
-import type { ChangedSymbol, ChangeReport, ChangeTarget, RiskLevel } from "./api";
+import type { ChangedSymbol, ChangeReport, ChangeReview, ChangeTarget, RiskLevel } from "./api";
 
 export const RISK_LABEL: Record<RiskLevel, string> = { high: "High risk", medium: "Medium risk", low: "Low risk" };
 
@@ -92,4 +92,18 @@ export function symbolsByFile(symbols: ChangedSymbol[]): FileSymbols[] {
   return [...groups.entries()]
     .map(([path, items]) => ({ path, symbols: items }))
     .sort((a, b) => Number(a.symbols[0].node.test) - Number(b.symbols[0].node.test));
+}
+
+/** How old a change is and how far behind its base branch, in one line. */
+export function freshnessText(f: ChangeReview["freshness"]): string | null {
+  const parts: string[] = [];
+  if (f.state) parts.push(f.state === "merged" ? "already merged" : f.state === "closed" ? "closed" : "open");
+  if (f.age_days !== null) parts.push(f.age_days === 0 ? "opened today" : `opened ${f.age_days} days ago`);
+  if (f.commits_behind !== null)
+    parts.push(
+      f.commits_behind === 0
+        ? `up to date with ${f.base_ref ?? "its base"}`
+        : `${f.commits_behind} commits behind ${f.base_ref ?? "its base"}`,
+    );
+  return parts.length ? parts.join(" · ") : null;
 }
