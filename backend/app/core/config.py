@@ -132,7 +132,9 @@ class Settings(BaseSettings):
     local_model_hosts: list[str] = list(DEFAULT_LOCAL_HOSTS)
     change_max_files: int = Field(default=300, ge=1, le=1000)
 
-    # Retrieval. The threshold is uncalibrated until the retrieval evaluation runs.
+    # Retrieval. MIN_RELEVANCE_SCORE is a floor for vector results, calibrated for nomic-embed-text
+    # (docs/evaluation/threshold.md): no value separates off-topic questions from real ones, and up
+    # to 0.45 it keeps every labelled relevant chunk. Recalibrate when changing the embedding model.
     retrieval_top_k: int = Field(default=8, ge=1, le=50)
     # hybrid: vector and keyword results fused (default); semantic: vectors only.
     retrieval_method: Literal["hybrid", "semantic"] = "hybrid"

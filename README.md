@@ -224,8 +224,10 @@ settings:
 - `CHUNK_LINES`, `CHUNK_OVERLAP`, `CHUNK_MAX_TOKENS`
 - Safety limits: `MAX_FILE_BYTES`, `MAX_FILES`, `MAX_CHUNKS`
 - Retrieval: `RETRIEVAL_METHOD` (`hybrid`, the default, or `semantic`), `RETRIEVAL_TOP_K`,
-  `MIN_RELEVANCE_SCORE`. The threshold is not calibrated: the evaluation has measured methods, not
-  thresholds. `ANSWER_CONTEXT_TOKENS` (default 4,500)
+  `MIN_RELEVANCE_SCORE` (a floor for vector results; [calibrated](docs/evaluation/threshold.md)
+  for `nomic-embed-text`, where no value separates off-topic questions from real ones; recalibrate
+  with `python -m app.evaluation.calibrate` after changing the embedding model),
+  `ANSWER_CONTEXT_TOKENS` (default 4,500)
   caps the excerpts sent with a question, to stay within free chat tiers' request limits.
 
 ## Commit snapshots and incremental indexing
