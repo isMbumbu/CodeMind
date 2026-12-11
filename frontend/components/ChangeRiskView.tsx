@@ -1,8 +1,24 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { api, ApiError, type ChangedSymbol, type ChangeReport, type ImpactNode, type Repository } from "../lib/api";
-import { blobUrl, changedPaths, codeSpans, parseChangeInput, RISK_LABEL, symbolsByFile } from "../lib/changes";
+import {
+  api,
+  ApiError,
+  type ChangedSymbol,
+  type ChangeReport,
+  type ChangeReview,
+  type ImpactNode,
+  type Repository,
+} from "../lib/api";
+import {
+  blobUrl,
+  changedPaths,
+  codeSpans,
+  freshnessText,
+  parseChangeInput,
+  RISK_LABEL,
+  symbolsByFile,
+} from "../lib/changes";
 import { groupByDepth } from "../lib/code";
 import { FoldCard } from "./FoldCard";
 import { Icon } from "./Icon";
@@ -202,7 +218,13 @@ function Report({
 }) {
   const changed = useMemo(() => changedPaths(report), [report]);
   const files = useMemo(() => symbolsByFile(report.symbols), [report.symbols]);
-  const depthGroups = useMemo(() => groupByDepth(report.dependents), [report.dependents]);
+  const [showShell, setShowShell] = useState(false);
+  const shell = useMemo(() => new Set(report.review?.app_shell ?? []), [report.review]);
+  const shown = useMemo(
+    () => (showShell ? report.dependents : report.dependents.filter((n) => !shell.has(n.node.key))),
+    [report.dependents, shell, showShell],
+  );
+  const depthGroups = useMemo(() => groupByDepth(shown), [shown]);
   const untested = useMemo(() => new Set(report.untested), [report.untested]);
   const code = report.symbols.filter((s) => !s.node.test);
   const cite = { report, repo, changed, onOpenFile };
@@ -234,6 +256,8 @@ function Report({
         </div>
       </section>
 
+      {report.review && report.files.length > 0 && <ReviewSummary review={report.review} cite={cite} />}
+
       {report.notes.map((n) => (
         <p key={n} className="notice-inline small">
           {n}
@@ -250,7 +274,11 @@ function Report({
             <Stat label="API routes" value={report.routes.length} />
             <Stat label="Frontend callers" value={report.frontend_callers.length} />
             <Stat label="Test files changed" value={report.tests_changed.length} />
-            <Stat label="Untested changes" value={untested.size} tone={untested.size ? "warn" : undefined} />
+            {report.review?.test_files === 0 ? (
+              <Stat label="Tests in repository" value={0} hint="nothing is checked automatically" tone="warn" />
+            ) : (
+              <Stat label="Untested changes" value={untested.size} tone={untested.size ? "warn" : undefined} />
+            )}
           </section>
 
           <div className="impact-cols">
@@ -363,8 +391,19 @@ function Report({
                 title="Downstream"
                 meta={<>code depending on the changed definitions</>}
               >
-                {report.dependents.length === 0 ? (
-                  <p className="pad muted small">Nothing outside the change depends on the changed definitions.</p>
+                {shell.size > 0 && (
+                  <button type="button" className="link-btn small shell-toggle" onClick={() => setShowShell((v) => !v)}>
+                    {showShell
+                      ? "Hide the application shell"
+                      : `Show the application shell (${shell.size}): entry files every screen depends on`}
+                  </button>
+                )}
+                {shown.length === 0 ? (
+                  <p className="pad muted small">
+                    {report.dependents.length === 0
+                      ? "Nothing outside the change depends on the changed definitions."
+                      : "Only the application shell depends on the changed definitions."}
+                  </p>
                 ) : (
                   depthGroups.map((g) => (
                     <div key={g.depth} className="impact-group">
@@ -414,6 +453,73 @@ function Report({
   );
 }
 
+/** The verdict first: what this change is, why it is (or is not) risky, what passed, what to check. */
+export function ReviewSummary({ review, cite }: { review: ChangeReview; cite: CiteBase }) {
+  const [done, setDone] = useState<Set<number>>(new Set());
+  const fresh = freshnessText(review.freshness);
+  return (
+    <section className="card review" aria-label="Review summary">
+      <header className="review-head">
+        <h3>{review.headline}</h3>
+        {fresh && <span className={`review-fresh ${review.freshness.stale ? "stale" : ""}`}>{fresh}</span>}
+      </header>
+      <ul className="review-reasons">
+        {review.reasons.map((r) => (
+          <li key={r}>
+            <Rich text={r} />
+          </li>
+        ))}
+      </ul>
+      <div className="review-cols">
+        {review.checklist.length > 0 && (
+          <div>
+            <h4>What to verify</h4>
+            <ul className="review-checklist">
+              {review.checklist.map((item, i) => (
+                <li key={item.text} className={done.has(i) ? "done" : undefined}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={done.has(i)}
+                      onChange={() =>
+                        setDone((d) => {
+                          const next = new Set(d);
+                          if (next.has(i)) next.delete(i);
+                          else next.add(i);
+                          return next;
+                        })
+                      }
+                    />
+                    <span>
+                      <Rich text={item.text} />
+                    </span>
+                  </label>
+                  {item.evidence && <Cite {...cite} path={item.evidence.path} line={item.evidence.line} />}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {review.confirmed.length > 0 && (
+          <div>
+            <h4>Checked and fine</h4>
+            <ul className="review-confirmed">
+              {review.confirmed.map((c) => (
+                <li key={c}>
+                  <Icon name="check" size={13} />
+                  <span>
+                    <Rich text={c} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 const ROUTE_CHANGE: Record<string, string> = {
   added: "added",
   removed: "removed",
@@ -421,7 +527,7 @@ const ROUTE_CHANGE: Record<string, string> = {
   reaches_changed: "reaches change",
 };
 
-type CiteBase = Omit<CiteProps, "path" | "line" | "kind" | "base">;
+export type CiteBase = Omit<CiteProps, "path" | "line" | "kind" | "base">;
 
 function NodeRow({ item, cite }: { item: ImpactNode; cite: CiteBase }) {
   return (

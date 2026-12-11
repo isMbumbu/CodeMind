@@ -7,7 +7,9 @@ import uuid
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from datetime import datetime
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.analysis.extract import ANALYZED_LANGUAGES
@@ -16,7 +18,8 @@ from app.analysis.service import analyze_file, snapshot_facts
 from app.changes.analysis import CONFIG_NAMES, ChangeReport, FileChange, analyze_change
 from app.changes.diff import parse_patch
 from app.changes.github import ChangeSet, GitHubClient, GitHubError, RemoteFile
-from app.db.models import Repository
+from app.changes.review import Freshness, Review, count_test_files, review
+from app.db.models import Repository, SourceFile
 from app.ingestion.languages import detect_language
 from app.ingestion.urls import parse_github_url
 
@@ -30,6 +33,7 @@ class ChangeAnalysis:
     report: ChangeReport
     indexed_sha: str | None
     notes: list[str] = field(default_factory=list)
+    review: Review | None = None
 
 
 def _analysable(path: str | None) -> bool:
@@ -106,6 +110,18 @@ def _drift_note(client: GitHubClient, repo: str, indexed: str, base: str) -> str
     )
 
 
+def _freshness(client: GitHubClient, repo: str, cs: ChangeSet) -> Freshness:
+    """How old the pull request is and how far its base branch has moved since it branched."""
+    behind = None
+    if cs.base_ref:
+        try:
+            behind, _ = client.distance(repo, cs.head_sha, cs.base_ref)
+        except GitHubError:
+            behind = None
+    created = datetime.fromisoformat(cs.created_at.replace("Z", "+00:00")) if cs.created_at else None
+    return Freshness(cs.state, created, cs.base_ref, behind)
+
+
 class _Cache:
     def __init__(self, size: int) -> None:
         self._items: OrderedDict[tuple[object, ...], ChangeAnalysis] = OrderedDict()
@@ -173,6 +189,11 @@ def analyze_remote_change(
             f"{len(skipped)} changed file(s) are not code CodeMind analyses (documentation, styles, data, "
             "configuration); they are listed without definitions."
         )
-    result = ChangeAnalysis(cs, report, repo.commit_sha, notes)
+    test_files = count_test_files(
+        list(db.scalars(select(SourceFile.path).where(SourceFile.snapshot_id == snapshot_id)))
+    )
+    result = ChangeAnalysis(
+        cs, report, repo.commit_sha, notes, review(report, _freshness(client, full_name, cs), test_files)
+    )
     _cache.put(key, result)
     return result

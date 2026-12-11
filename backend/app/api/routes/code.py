@@ -92,6 +92,7 @@ def graph_summary(
         files_analyzed=len(graph.files),
         files_total=files_total or 0,
         symbols=len(graph.symbols),
+        symbol_kinds=dict(Counter(symbol.kind for _path, symbol in graph.symbols.values()).most_common()),
         edges=dict(sorted(kinds.items())),
         inferred_edges=sum(1 for e in graph.edges if e.confidence == "inferred"),
         routes=[

@@ -1,8 +1,6 @@
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-export type JobStatus =
-  "queued" | "cloning" | "parsing" | "embedding" | "succeeded" | "failed";
+export type JobStatus = "queued" | "cloning" | "parsing" | "embedding" | "succeeded" | "failed";
 export type RepoStatus = "pending" | "indexing" | "ready" | "failed";
 export type SearchMode = "none" | "keyword" | "semantic";
 export type RetrievalMethod = "hybrid" | "semantic" | "keyword";
@@ -176,12 +174,7 @@ export interface Me {
 
 /** Machine-readable reasons the API refuses a request, so the UI can respond to each. */
 export type ErrorCode =
-  | "login_required"
-  | "daily_limit"
-  | "rate_limited"
-  | "busy"
-  | "repository_limit"
-  | "private_hosted_model";
+  "login_required" | "daily_limit" | "rate_limited" | "busy" | "repository_limit" | "private_hosted_model";
 
 export class ApiError extends Error {
   constructor(
@@ -298,6 +291,8 @@ export interface GraphSummary {
   external_services: string[];
   env_vars: string[];
   imports: [string, string][];
+  /** Definitions of each kind, largest first. */
+  symbol_kinds?: Record<string, number>;
 }
 
 export type RiskLevel = "high" | "medium" | "low";
@@ -380,7 +375,46 @@ export interface ChangeReport {
   new_env: { name: string; evidence: Evidence }[];
   risks: Risk[];
   notes: string[];
+  /** What a reviewer needs first; absent from servers before it existed. */
+  review?: ChangeReview | null;
   markdown: string;
+}
+
+export interface ImportSite {
+  path: string;
+  line: number;
+  specifier: string;
+}
+
+export interface FileMove {
+  old_path: string;
+  /** null: deleted. */
+  new_path: string | null;
+  /** Code CodeMind analyses; otherwise a stylesheet, image or data file. */
+  analysed: boolean;
+  still_importing: ImportSite[];
+  updated: ImportSite[];
+}
+
+export interface ChangeReview {
+  headline: string;
+  reasons: string[];
+  /** Checks that ran and found nothing wrong. */
+  confirmed: string[];
+  checklist: { text: string; evidence: Evidence | null }[];
+  moves: FileMove[];
+  freshness: {
+    state: string | null;
+    created_at: string | null;
+    age_days: number | null;
+    base_ref: string | null;
+    commits_behind: number | null;
+    stale: boolean;
+  };
+  /** Test files in the repository at the indexed commit. */
+  test_files: number;
+  /** Dependent keys that are the application's shell (entry files): hidden by default. */
+  app_shell: string[];
 }
 
 export const LOGIN_URL = `${API_URL}/api/auth/github/login`;
@@ -395,20 +429,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     credentials: "include",
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
-  const body: unknown =
-    response.status === 204 ? null : await response.json().catch(() => null);
+  const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     const detail = (body as { detail?: unknown } | null)?.detail;
     if (detail && typeof detail === "object" && "message" in detail) {
       const { message, code } = detail as { message: string; code?: ErrorCode };
       throw new ApiError(message, response.status, code);
     }
-    throw new ApiError(
-      typeof detail === "string"
-        ? detail
-        : `Request failed (${response.status})`,
-      response.status,
-    );
+    throw new ApiError(typeof detail === "string" ? detail : `Request failed (${response.status})`, response.status);
   }
   return body as T;
 }
@@ -424,31 +452,21 @@ export const api = {
     }),
   githubAppStatus: () => request<GitHubAppStatus>("/api/github-app/status"),
   githubAppRepositories: () =>
-    request<{ repositories: RepositoryChoice[]; problems: string[] }>(
-      "/api/github-app/repositories",
-    ),
+    request<{ repositories: RepositoryChoice[]; problems: string[] }>("/api/github-app/repositories"),
   addPrivateRepository: (installationId: number, fullName: string) =>
     request<{ repository: Repository; job: Job }>("/api/github-app/repositories", {
       method: "POST",
       body: JSON.stringify({ installation_id: installationId, full_name: fullName }),
     }),
   reindex: (id: string) =>
-    request<{ repository: Repository; job: Job }>(
-      `/api/repositories/${id}/reindex`,
-      { method: "POST" },
-    ),
-  deleteRepository: (id: string) =>
-    request<null>(`/api/repositories/${id}`, { method: "DELETE" }),
+    request<{ repository: Repository; job: Job }>(`/api/repositories/${id}/reindex`, { method: "POST" }),
+  deleteRepository: (id: string) => request<null>(`/api/repositories/${id}`, { method: "DELETE" }),
   getJob: (id: string) => request<Job>(`/api/jobs/${id}`),
   meta: () => request<Meta>("/api/meta"),
-  listSnapshots: (id: string) =>
-    request<Snapshot[]>(`/api/repositories/${id}/snapshots`),
-  listFiles: (id: string) =>
-    request<SourceFile[]>(`/api/repositories/${id}/files`),
+  listSnapshots: (id: string) => request<Snapshot[]>(`/api/repositories/${id}/snapshots`),
+  listFiles: (id: string) => request<SourceFile[]>(`/api/repositories/${id}/files`),
   getFile: (id: string, path: string) =>
-    request<SourceFileContent>(
-      `/api/repositories/${id}/file?path=${encodeURIComponent(path)}`,
-    ),
+    request<SourceFileContent>(`/api/repositories/${id}/file?path=${encodeURIComponent(path)}`),
   ask: (repositoryId: string, question: string, history: ChatTurn[] = []) =>
     request<ChatResponse>("/api/chat", {
       method: "POST",
@@ -467,8 +485,7 @@ export const api = {
   trace: (id: string, start: string) =>
     request<Trace>(`/api/repositories/${id}/trace?start=${encodeURIComponent(start)}`),
   // Readiness answers 503 with a body when degraded, so read it directly.
-  readiness: async (): Promise<Readiness> =>
-    (await fetch(`${API_URL}/health/ready`)).json() as Promise<Readiness>,
+  readiness: async (): Promise<Readiness> => (await fetch(`${API_URL}/health/ready`)).json() as Promise<Readiness>,
 };
 
 export function isActive(job: Job | null | undefined): boolean {

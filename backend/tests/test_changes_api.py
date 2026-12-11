@@ -71,9 +71,11 @@ def fake_github(base_phone: str, calls: list[str]) -> Callable[[httpx.Request], 
                 json={
                     "title": "Support other country codes",
                     "html_url": "https://github.com/acme/service/pull/7",
-                    "base": {"sha": BASE_SHA},
+                    "base": {"sha": BASE_SHA, "ref": "main"},
                     "head": {"sha": HEAD_SHA, "repo": {"full_name": "acme/service"}},
                     "changed_files": 2,
+                    "state": "open",
+                    "created_at": "2026-12-01T10:00:00Z",
                 },
             )
         if "/pulls/7/files" in url:
@@ -135,6 +137,19 @@ def test_a_pull_request_report_cites_what_the_change_affects(
     assert [(r["level"], r["kind"]) for r in body["risks"]] == [("medium", "signature_changed")]
     evidence = body["risks"][0]["evidence"][0]
     assert evidence["path"] == "backend/app/services/registration.py" and evidence["line"] == 12
+
+    # The reviewer's summary: a verdict, what passed, what to verify, and how fresh the change is.
+    review = body["review"]
+    assert review["headline"] == "Needs a careful review"
+    assert review["reasons"][0] == "Changes 2 definition(s) in 2 file(s), reaching 1 API route(s)."
+    assert "Nothing outside this change still uses a removed definition." in review["confirmed"]
+    checks = [c["text"] for c in review["checklist"]]
+    assert "Call `POST /api/farmers` and check the response." in checks
+    assert any(c.startswith("`normalize_phone` takes different arguments now") for c in checks)
+    assert review["freshness"]["state"] == "open" and review["freshness"]["base_ref"] == "main"
+    assert review["freshness"]["stale"] is False
+    assert review["test_files"] > 0
+    assert "### What to verify" in body["markdown"] and "- [ ] Call `POST /api/farmers`" in body["markdown"]
 
     assert [(r["key"], r["change"]) for r in body["routes"]] == [
         ("route:POST /api/farmers", "reaches_changed")

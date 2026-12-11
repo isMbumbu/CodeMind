@@ -52,6 +52,10 @@ class ChangeSet:
     title: str | None = None
     number: int | None = None
     truncated: bool = False  # GitHub did not list every changed file
+    # Pull requests only: open | closed | merged, when it was opened, and its base branch.
+    state: str | None = None
+    created_at: str | None = None
+    base_ref: str | None = None
 
 
 def _status(raw: str) -> RemoteStatus:
@@ -149,6 +153,9 @@ class GitHubClient:
             title=pr.get("title"),
             number=number,
             truncated=int(pr.get("changed_files", len(files))) > len(files),
+            state="merged" if pr.get("merged") else pr.get("state"),
+            created_at=pr.get("created_at"),
+            base_ref=(pr.get("base") or {}).get("ref"),
         )
 
     def compare(self, repo: str, base: str, head: str) -> ChangeSet:
