@@ -1733,10 +1733,16 @@ button.cite-chip:hover,
 /* Settings */
 .settings {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
   align-content: start;
   gap: 14px;
-  max-width: 760px;
-  padding: 20px 24px 32px;
+  /* Centred, at most 1080px wide; padding (not margins) keeps the scrollbar at the window edge. */
+  padding: 20px max(24px, calc((100% - 1080px) / 2)) 32px;
+}
+/* GitHub access and the repository list read best at full width; the smaller panels sit side by side. */
+.settings > :first-child,
+.settings > .panel:last-child {
+  grid-column: 1 / -1;
 }
 .service-list {
   display: grid;
@@ -5905,4 +5911,185 @@ body.is-resizing iframe {
 }
 .commit-link:hover {
   color: var(--accent);
+}
+
+/* ── Overview dashboard: knowledge graph and definitions ─────────────────────────────────────────── */
+.ov-dash {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  margin-bottom: var(--space-4);
+}
+@media (max-width: 1100px) {
+  .ov-dash {
+    grid-template-columns: 1fr;
+  }
+}
+.kg-head,
+.sk-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.kg-title {
+  margin: 0;
+  color: var(--subtle);
+  font: 600 11px var(--font-code);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sk-head {
+  justify-content: space-between;
+}
+.kg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kg-chip {
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font: 11.5px var(--font-code);
+}
+.kg-chip b {
+  color: var(--text);
+  font-weight: 600;
+}
+.kg-open {
+  margin-left: auto;
+}
+.kg-canvas {
+  position: relative;
+  padding: 8px 10px 0;
+}
+.kg-canvas svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.kg-edges line {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  transition: opacity var(--fast), stroke var(--fast);
+}
+.kg-edges line.dim {
+  opacity: 0.25;
+}
+.kg-edges line.lit {
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+}
+.kg-node {
+  cursor: pointer;
+  outline: none;
+  transition: opacity var(--fast);
+}
+.kg-node.dim {
+  opacity: 0.3;
+}
+.kg-hit {
+  fill: transparent;
+}
+.kg-dot {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.kg-node:hover .kg-dot,
+.kg-node:focus-visible .kg-dot {
+  stroke: var(--text);
+}
+.kg-tip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  max-width: 320px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-2);
+  font-size: 12px;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 14px));
+}
+.kg-tip code {
+  color: var(--text);
+  font: 11.5px var(--font-code);
+  overflow-wrap: anywhere;
+}
+.kg-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 14px 4px;
+}
+.kg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+  font: 12px var(--font-code);
+}
+.kg-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch.round {
+  border-radius: 50%;
+}
+.kg-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  padding: 10px 14px 14px;
+}
+.kg-actions .btn {
+  justify-content: flex-start;
+}
+.sk-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  list-style: none;
+}
+.sk-list li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.sk-name {
+  color: var(--text-2);
+  font-family: var(--font-code);
+}
+.sk-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+.sk-bar {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: #338ced;
+}
+.sk-count {
+  color: var(--text);
+  text-align: right;
 }

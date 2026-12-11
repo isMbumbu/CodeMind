@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, type ReactNode } from "react";
+import { useResource } from "../hooks/useResource";
+import { KnowledgeGraph, SymbolKinds, type GraphAction } from "./KnowledgeGraph";
 import {
   useJobEstimate,
   useSnapshots,
@@ -16,7 +18,7 @@ import {
   type ModuleSummary,
   type StackCategory,
 } from "../lib/analysis";
-import type { Job, Repository } from "../lib/api";
+import { api, type GraphSummary, type Job, type Repository } from "../lib/api";
 import { displayState, relativeTime, searchMode } from "../lib/format";
 import { languageBreakdown } from "../lib/tree";
 import { CodebaseMap } from "./CodebaseMap";
@@ -39,6 +41,9 @@ interface Props {
   onOpenModule: (module: string) => void;
   /** The investigation input: the most prominent thing on a repository's overview. */
   investigate?: ReactNode;
+  /** A file picked in the graph preview: open its change impact. */
+  onOpenImpact?: (path: string) => void;
+  onGraphAction?: (action: GraphAction) => void;
 }
 
 // Distinguishable on the dark surface; the last one is "other".
@@ -216,11 +221,17 @@ export function OverviewView({
   onAsk,
   onOpenModule,
   investigate,
+  onOpenImpact,
+  onGraphAction,
 }: Props) {
   const me = useMe();
   const loadedFiles = files.status === "loaded" ? files.files : null;
   const stack = useStack(repo?.id ?? null, loadedFiles);
   const snapshots = useSnapshots(repo?.id ?? null, repo?.indexed_at ?? null);
+  const graphReady = !!repo && !!(repo.active_snapshot_id ?? (repo.status === "ready" && repo.commit_sha));
+  const graph = useResource<GraphSummary>(graphReady && repo ? `${repo.id}|${repo.commit_sha ?? ""}` : null, () =>
+    api.graph(repo!.id),
+  );
   const insights = useMemo(() => {
     if (!loadedFiles) return null;
     const modules = summarizeModules(loadedFiles);
@@ -414,6 +425,17 @@ export function OverviewView({
             ? "There is no index yet. Resolve the error above and re-index to see this repository's structure."
             : "Metrics appear as soon as the files have been read, usually within seconds. Nothing is shown until it is measured."}
         </p>
+      )}
+
+      {hasIndex && (
+        <div className="ov-dash">
+          <KnowledgeGraph
+            graph={graph}
+            onOpenImpact={(path) => onOpenImpact?.(path)}
+            onAction={(action) => onGraphAction?.(action)}
+          />
+          <SymbolKinds graph={graph} />
+        </div>
       )}
 
       {hasIndex && (

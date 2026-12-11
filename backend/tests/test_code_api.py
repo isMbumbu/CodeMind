@@ -55,6 +55,11 @@ def test_summary_lists_routes_findings_and_boundaries(client: TestClient) -> Non
     assert body["edges"]["calls"] > 0 and body["inferred_edges"] > 0
     assert ["backend/app/services/pricing.py", "backend/app/services/discounts.py"] in body["imports"]
     assert not any("tests/" in a or "tests/" in b for a, b in body["imports"])
+    # Definitions by kind add up to the total, largest first.
+    kinds_counted = body["symbol_kinds"]
+    assert sum(kinds_counted.values()) == body["symbols"]
+    assert {"function", "class"} <= set(kinds_counted)
+    assert list(kinds_counted.values()) == sorted(kinds_counted.values(), reverse=True)
 
 
 def test_impact_endpoint_matches_the_answer_key(client: TestClient) -> None:

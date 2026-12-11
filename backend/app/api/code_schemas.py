@@ -104,6 +104,10 @@ class GraphSummaryOut(BaseModel):
     files_analyzed: int
     files_total: int
     symbols: int
+    symbol_kinds: dict[str, int] = Field(
+        default_factory=dict,
+        description="Definitions of each kind (function, method, class, model...), largest first",
+    )
     edges: dict[str, int] = Field(description="Number of relationships of each kind")
     inferred_edges: int
     routes: list[RouteOut]
