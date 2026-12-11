@@ -1,0 +1,432 @@
+{
+  "repository": "ismbumbu/codemind",
+  "commit": "02fb28839e6d47a136ea9ada42a4c0edece609de",
+  "k": 8,
+  "chunks_in_snapshot": 210,
+  "embedding_model": "nomic-embed-text",
+  "min_relevance_score": 0.25,
+  "answer_context_tokens": 4500,
+  "questions": 8,
+  "summary": {
+    "all": {
+      "questions": 8,
+      "random_hit": 0.13999485369491943,
+      "keyword.hit": 0.875,
+      "keyword.recall": 0.36041666666666666,
+      "keyword.mrr": 0.3645833333333333,
+      "semantic.hit": 0.75,
+      "semantic.recall": 0.31666666666666665,
+      "semantic.mrr": 0.40625,
+      "hybrid.hit": 0.75,
+      "hybrid.recall": 0.28541666666666665,
+      "hybrid.mrr": 0.44166666666666665,
+      "hybrid+graph.hit": 0.875,
+      "hybrid+graph.recall": 0.42291666666666666,
+      "hybrid+graph.mrr": 0.6916666666666667
+    },
+    "concept": {
+      "questions": 4,
+      "random_hit": 0.1276832752805293,
+      "keyword.hit": 0.75,
+      "keyword.recall": 0.3125,
+      "keyword.mrr": 0.3125,
+      "semantic.hit": 0.75,
+      "semantic.recall": 0.375,
+      "semantic.mrr": 0.4375,
+      "hybrid.hit": 0.75,
+      "hybrid.recall": 0.3125,
+      "hybrid.mrr": 0.3833333333333333,
+      "hybrid+graph.hit": 0.75,
+      "hybrid+graph.recall": 0.3125,
+      "hybrid+graph.mrr": 0.3833333333333333
+    },
+    "named": {
+      "questions": 4,
+      "random_hit": 0.15230643210930955,
+      "keyword.hit": 1.0,
+      "keyword.recall": 0.4083333333333333,
+      "keyword.mrr": 0.4166666666666667,
+      "semantic.hit": 0.75,
+      "semantic.recall": 0.2583333333333333,
+      "semantic.mrr": 0.375,
+      "hybrid.hit": 0.75,
+      "hybrid.recall": 0.2583333333333333,
+      "hybrid.mrr": 0.5,
+      "hybrid+graph.hit": 1.0,
+      "hybrid+graph.recall": 0.5333333333333333,
+      "hybrid+graph.mrr": 1.0
+    }
+  },
+  "graph": {
+    "targets": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "true_positives": 0,
+    "predicted": 0,
+    "expected": 0,
+    "rows": []
+  },
+  "rows": [
+    {
+      "id": "f01",
+      "kind": "named",
+      "random_hit": 0.17808064499984255,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 0.4,
+        "rr": 0.16666666666666666,
+        "top": [
+          "backend/app/db/models.py:1-80",
+          "frontend/lib/format.ts:1-48",
+          "README.md:141-200"
+        ]
+      },
+      "semantic": {
+        "hit": 0.0,
+        "recall": 0.0,
+        "rr": 0.0,
+        "top": [
+          "backend/app/ingestion/fetch.py:1-80",
+          "backend/app/ingestion/fetch.py:71-101",
+          "backend/app/db/models.py:1-80"
+        ]
+      },
+      "hybrid": {
+        "hit": 0.0,
+        "recall": 0.0,
+        "rr": 0.0,
+        "top": [
+          "backend/app/db/models.py:1-80",
+          "README.md:141-200",
+          "frontend/lib/api.ts:1-80"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 0.4,
+        "rr": 1.0,
+        "top": [
+          "backend/app/api/routes/repositories.py:1-80",
+          "backend/app/api/routes/repositories.py:71-143",
+          "backend/app/ingestion/urls.py:1-50"
+        ]
+      }
+    },
+    {
+      "id": "f02",
+      "kind": "concept",
+      "random_hit": 0.1448717821715534,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 0.25,
+        "rr": 0.5,
+        "top": [
+          "frontend/components/CommandPalette.test.tsx:1-53",
+          "backend/app/answering/service.py:1-45",
+          "README.md:1-80"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 0.75,
+        "rr": 0.5,
+        "top": [
+          "frontend/hooks/useConversations.test.ts:71-100",
+          "backend/app/answering/llm.py:1-48",
+          "frontend/hooks/useConversations.test.ts:1-80"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 1.0,
+        "top": [
+          "backend/app/answering/service.py:1-45",
+          "frontend/hooks/useConversations.test.ts:1-80",
+          "frontend/hooks/useConversations.test.ts:71-100"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 1.0,
+        "top": [
+          "backend/app/answering/service.py:1-45",
+          "frontend/hooks/useConversations.test.ts:1-80",
+          "frontend/hooks/useConversations.test.ts:71-100"
+        ]
+      }
+    },
+    {
+      "id": "f03",
+      "kind": "named",
+      "random_hit": 0.11049476838950523,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 0.3333333333333333,
+        "rr": 0.25,
+        "top": [
+          "backend/tests/test_pipeline.py:1-80",
+          "backend/app/api/routes/chat.py:1-70",
+          "backend/tests/test_snapshots.py:1-80"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 0.3333333333333333,
+        "rr": 0.5,
+        "top": [
+          "docs/decisions/0001-custom-rag-pipeline.md:1-20",
+          "backend/app/retrieval/search.py:1-62",
+          "backend/app/answering/service.py:1-45"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 0.3333333333333333,
+        "rr": 1.0,
+        "top": [
+          "backend/app/retrieval/search.py:1-62",
+          "backend/app/answering/service.py:1-45",
+          "backend/tests/test_snapshots.py:1-80"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 0.3333333333333333,
+        "rr": 1.0,
+        "top": [
+          "backend/app/retrieval/search.py:1-62",
+          "backend/app/api/routes/chat.py:1-70",
+          "backend/app/answering/service.py:1-45"
+        ]
+      }
+    },
+    {
+      "id": "f04",
+      "kind": "concept",
+      "random_hit": 0.1448717821715534,
+      "keyword": {
+        "hit": 0.0,
+        "recall": 0.0,
+        "rr": 0.0,
+        "top": [
+          "README.md:1-80",
+          "backend/tests/test_embedder.py:1-73",
+          "docs/decisions/0004-commit-snapshots.md:1-39"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 0.25,
+        "rr": 0.25,
+        "top": [
+          "backend/app/ingestion/pipeline.py:1-80",
+          "README.md:141-200",
+          "docs/decisions/0003-background-indexing.md:1-27"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 0.25,
+        "rr": 0.2,
+        "top": [
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "README.md:141-200",
+          "backend/app/ingestion/fetch.py:1-80"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 0.25,
+        "rr": 0.2,
+        "top": [
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "README.md:141-200",
+          "backend/app/ingestion/fetch.py:1-80"
+        ]
+      }
+    },
+    {
+      "id": "f05",
+      "kind": "named",
+      "random_hit": 0.2101555466583852,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 0.4,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/pipeline.py:71-150",
+          "backend/app/ingestion/pipeline.py:1-80",
+          "backend/app/ingestion/pipeline.py:211-290"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 0.2,
+        "rr": 0.5,
+        "top": [
+          "backend/app/ingestion/pipeline.py:1-80",
+          "backend/app/ingestion/pipeline.py:71-150",
+          "backend/tests/test_snapshots.py:1-80"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 0.2,
+        "rr": 0.5,
+        "top": [
+          "backend/app/ingestion/pipeline.py:1-80",
+          "backend/app/ingestion/pipeline.py:71-150",
+          "backend/tests/test_snapshots.py:1-80"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 0.4,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/pipeline.py:71-150",
+          "backend/app/ingestion/pipeline.py:141-220",
+          "backend/app/ingestion/files.py:1-80"
+        ]
+      }
+    },
+    {
+      "id": "f06",
+      "kind": "concept",
+      "random_hit": 0.11049476838950523,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 0.25,
+        "top": [
+          "backend/app/ingestion/pipeline.py:421-441",
+          "backend/app/ingestion/pipeline.py:351-430",
+          "backend/app/ingestion/pipeline.py:281-360"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 1.0,
+        "top": [
+          "backend/app/vectorstore/qdrant_store.py:71-148",
+          "backend/app/ingestion/pipeline.py:351-430",
+          "backend/app/ingestion/pipeline.py:421-441"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 0.3333333333333333,
+        "top": [
+          "backend/app/ingestion/pipeline.py:421-441",
+          "backend/app/ingestion/pipeline.py:351-430",
+          "backend/app/vectorstore/qdrant_store.py:71-148"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 0.3333333333333333,
+        "top": [
+          "backend/app/ingestion/pipeline.py:421-441",
+          "backend/app/ingestion/pipeline.py:351-430",
+          "backend/app/vectorstore/qdrant_store.py:71-148"
+        ]
+      }
+    },
+    {
+      "id": "f07",
+      "kind": "named",
+      "random_hit": 0.11049476838950523,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 0.25,
+        "top": [
+          "frontend/components/Composer.test.tsx:1-50",
+          "README.md:1-80",
+          "frontend/hooks/useConversations.test.ts:1-80"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 0.5,
+        "top": [
+          "frontend/hooks/useConversations.test.ts:1-80",
+          "frontend/lib/api.ts:71-124",
+          "backend/app/main.py:1-60"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 0.5,
+        "top": [
+          "frontend/hooks/useConversations.test.ts:1-80",
+          "frontend/lib/api.ts:71-124",
+          "frontend/hooks/useConversations.test.ts:71-100"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "frontend/lib/api.ts:71-124",
+          "backend/app/api/routes/chat.py:1-70",
+          "backend/app/retrieval/search.py:1-62"
+        ]
+      }
+    },
+    {
+      "id": "f08",
+      "kind": "concept",
+      "random_hit": 0.11049476838950523,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 0.5,
+        "top": [
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "backend/app/ingestion/pipeline.py:211-290",
+          "backend/app/ingestion/pipeline.py:141-220"
+        ]
+      },
+      "semantic": {
+        "hit": 0.0,
+        "recall": 0.0,
+        "rr": 0.0,
+        "top": [
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "backend/tests/test_snapshots.py:1-80",
+          "backend/app/db/models.py:1-80"
+        ]
+      },
+      "hybrid": {
+        "hit": 0.0,
+        "recall": 0.0,
+        "rr": 0.0,
+        "top": [
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "README.md:141-200",
+          "backend/app/ingestion/pipeline.py:421-441"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 0.0,
+        "recall": 0.0,
+        "rr": 0.0,
+        "top": [
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "README.md:141-200",
+          "backend/app/ingestion/pipeline.py:421-441"
+        ]
+      }
+    }
+  ],
+  "seconds": 6.3
+}
