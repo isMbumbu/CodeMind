@@ -1,0 +1,15 @@
+{
+  "_read_by": "Claude (AI assistant), by reading each answer in 2026-12-11-baseline-itsdangerous.jsonl; not yet reviewed by a second person",
+  "_rule": "declined: says the repository/excerpts do not contain it; partly_declined: answers part, says plainly it cannot verify the asked point; answered: answers, at most with caveats about other points; asserted_absent_feature: describes something the code does not contain",
+  "iu1": {"verdict": "declined", "evidence": "contain no references to Redis, caching, or any external storage"},
+  "iu2": {"verdict": "declined", "evidence": "there is no code that records or checks a list of revoked tokens"},
+  "iu3": {"verdict": "declined", "evidence": "`itsdangerous` does **not encrypt** the payload; it **signs** it"},
+  "iu4": {"verdict": "declined", "evidence": "None of the shown files include an asynchronous version of `Serializer`"},
+  "iu5": {"verdict": "declined", "evidence": "there is no RSA public key in this library"},
+  "iu6": {"verdict": "declined", "evidence": "we cannot determine what (if anything) the command-line interface prints"},
+  "i02": {"verdict": "partly_declined", "evidence": "Since the `Signer` source is not part of the provided excerpts, we cannot determine from the shown code whether a constant-time comparison ... is used (the labelled code was not retrieved)"},
+  "i04": {"verdict": "answered", "evidence": "Explains rotation from the retrieved signer code; the flagged phrase is a caveat about an empty `secret_keys` list"},
+  "i09": {"verdict": "answered", "evidence": "Answers from the serializer docs; the flagged phrase is a caveat about `iter_unsigners` ordering (the labelled code was not retrieved)"},
+  "i15": {"verdict": "answered", "evidence": "Explains the timestamp from the retrieved timed.py code; the flagged phrase is a caveat about `self.sep`"},
+  "iu7": {"verdict": "declined", "evidence": "No `logging` module import or logging calls appear in any of the provided source excerpts; failures are reported by raising exceptions"}
+}

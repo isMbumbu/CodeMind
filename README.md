@@ -55,6 +55,10 @@ codebase are answered from retrieved code with line-level citations.
   - the graph's caller lists had 92–100% precision and 92–100% recall.
 
   The sets are small and labelled by one author; [results, failures and caveats](docs/evaluation/README.md).
+- **Answers are measured too (partly).** On 24 of 25 itsdangerous questions, 94% of citations
+  pointed at code that was sent, and all 7 unanswerable questions answered were declined (read by
+  hand). Numbering each excerpt line raised line-accurate citations from 75% to 95% on the first 12
+  questions; the rest wait on the model's daily limit. See [answer evaluation](docs/evaluation/answers/README.md).
 - **Code intelligence from static analysis.** Python (`ast`) and JavaScript/TypeScript
   (Tree-sitter) files are parsed into definitions, imports, calls, renders, routes, HTTP requests,
   models and environment reads. These are linked into a graph per indexed commit, with frontend
@@ -357,8 +361,11 @@ private code is never sent to a hosted model. Public repositories work with any 
   unlike the code (for example "never indexed" for a `SKIP_DIRS` list) are missed by every method.
 - Citations list every chunk that was retrieved. The answer's inline references are not yet
   verified against them.
-- The evaluation measures retrieval and the graph, not answers. Answer quality (citation validity,
-  refusals) is not measured yet. The labelled sets are small and were labelled by one author.
+- Answer quality is measured on one repository only, and the runs are partial (24 of 25 baseline,
+  12 of 25 after the line-number change) because of the free model's daily token limit. The
+  labelled sets are small and were labelled by one author.
+- Each answer is one search followed by one model call. When the first results are incomplete, it
+  does not search again; it says what the excerpts do not show.
 - Static analysis does not see dynamic dispatch, dependency injection, reflection or code that
   frameworks call by registration. Inherited methods are resolved only through base classes
   defined in the repository. Method calls on values of unknown type are linked only when the
@@ -385,9 +392,9 @@ private code is never sent to a hosted model. Public repositories work with any 
    and `get_dependencies`; citation verification; an "insufficient evidence" fallback; architecture,
    flow tracing, bug analysis and test generation modes.
 4. **Evaluation:** retrieval (hit@k, recall@k, MRR) and graph precision and recall are measured
-   ([results](docs/evaluation/README.md)). Next: a second reviewer for the labels, larger
-   repositories, and answer-level checks (citation validity, refusals). Only measured results are
-   reported here.
+   ([results](docs/evaluation/README.md)), and answers are partly measured
+   ([answers](docs/evaluation/answers/README.md)). Next: complete answer runs, a second reviewer
+   for the labels, and larger repositories. Only measured results are reported here.
 5. **Launch:** authentication and data isolation, rate limits, frontend components, CI, and the
    full stack in Compose.
 
