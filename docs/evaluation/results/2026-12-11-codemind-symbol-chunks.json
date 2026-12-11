@@ -1,0 +1,1101 @@
+{
+  "repository": "ismbumbu/codemind",
+  "commit": "02fb28839e6d47a136ea9ada42a4c0edece609de",
+  "k": 8,
+  "chunks_in_snapshot": 218,
+  "embedding_model": "nomic-embed-text",
+  "min_relevance_score": 0.25,
+  "answer_context_tokens": 4500,
+  "questions": 20,
+  "summary": {
+    "all": {
+      "questions": 20,
+      "random_hit": 0.04906941567196081,
+      "keyword.hit": 0.95,
+      "keyword.recall": 0.875,
+      "keyword.mrr": 0.6741666666666667,
+      "semantic.hit": 0.8,
+      "semantic.recall": 0.775,
+      "semantic.mrr": 0.5766666666666667,
+      "hybrid.hit": 1.0,
+      "hybrid.recall": 0.925,
+      "hybrid.mrr": 0.7083333333333334,
+      "hybrid+graph.hit": 1.0,
+      "hybrid+graph.recall": 0.925,
+      "hybrid+graph.mrr": 0.8020833333333334
+    },
+    "concept": {
+      "questions": 16,
+      "random_hit": 0.04994286606819901,
+      "keyword.hit": 0.9375,
+      "keyword.recall": 0.84375,
+      "keyword.mrr": 0.6427083333333333,
+      "semantic.hit": 0.8125,
+      "semantic.recall": 0.78125,
+      "semantic.mrr": 0.6145833333333334,
+      "hybrid.hit": 1.0,
+      "hybrid.recall": 0.90625,
+      "hybrid.mrr": 0.7526041666666666,
+      "hybrid+graph.hit": 1.0,
+      "hybrid+graph.recall": 0.90625,
+      "hybrid+graph.mrr": 0.7526041666666666
+    },
+    "named": {
+      "questions": 4,
+      "random_hit": 0.045575614087008,
+      "keyword.hit": 1.0,
+      "keyword.recall": 1.0,
+      "keyword.mrr": 0.8,
+      "semantic.hit": 0.75,
+      "semantic.recall": 0.75,
+      "semantic.mrr": 0.425,
+      "hybrid.hit": 1.0,
+      "hybrid.recall": 1.0,
+      "hybrid.mrr": 0.53125,
+      "hybrid+graph.hit": 1.0,
+      "hybrid+graph.recall": 1.0,
+      "hybrid+graph.mrr": 1.0
+    }
+  },
+  "graph": {
+    "targets": 20,
+    "precision": 0.9166666666666666,
+    "recall": 0.9166666666666666,
+    "true_positives": 22,
+    "predicted": 24,
+    "expected": 24,
+    "rows": [
+      {
+        "id": "cg01",
+        "target": "sym:backend/app/answering/service.py#answer_question",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg02",
+        "target": "sym:backend/app/answering/service.py#format_context",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg03",
+        "target": "sym:backend/app/ingestion/chunking.py#window_chunks",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg04",
+        "target": "sym:backend/app/ingestion/files.py#collect_source_files",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg05",
+        "target": "sym:backend/app/ingestion/pipeline.py#index_signature",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg06",
+        "target": "sym:backend/app/ingestion/pipeline.py#prune_snapshots",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg07",
+        "target": "sym:backend/app/api/routes/repositories.py#_start_indexing",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg08",
+        "target": "sym:backend/app/ingestion/urls.py#parse_github_url",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg09",
+        "target": "sym:backend/app/retrieval/search.py#semantic_search",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg10",
+        "target": "sym:backend/app/ingestion/pipeline.py#embedding_input",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg11",
+        "target": "sym:backend/app/worker/dispatch.py#get_job_dispatcher",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg12",
+        "target": "sym:backend/app/core/logging.py#configure_logging",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg13",
+        "target": "sym:frontend/lib/citations.ts#linkifyCitations",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg14",
+        "target": "sym:frontend/lib/citations.ts#findSupportingCitation",
+        "missing": [
+          "sym:frontend/components/AnswerBody.tsx#AnswerBody"
+        ],
+        "extra": [
+          "sym:frontend/components/AnswerBody.tsx#AnswerBody.components.a"
+        ]
+      },
+      {
+        "id": "cg15",
+        "target": "sym:frontend/lib/citations.ts#parseRef",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg16",
+        "target": "sym:frontend/lib/citations.ts#refFromHref",
+        "missing": [
+          "sym:frontend/components/AnswerBody.tsx#AnswerBody"
+        ],
+        "extra": [
+          "sym:frontend/components/AnswerBody.tsx#AnswerBody.components.a"
+        ]
+      },
+      {
+        "id": "cg17",
+        "target": "sym:backend/app/ingestion/fetch.py#_classify_clone_error",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg18",
+        "target": "sym:backend/app/ingestion/files.py#_is_minified",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg19",
+        "target": "sym:backend/app/api/routes/chat.py#permalink",
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "cg20",
+        "target": "sym:backend/app/ingestion/pipeline.py#run_index_job",
+        "missing": [],
+        "extra": []
+      }
+    ]
+  },
+  "rows": [
+    {
+      "id": "c01",
+      "kind": "concept",
+      "random_hit": 0.07221071322876593,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/fetch.py:1-56",
+          "README.md:1-80",
+          "docs/decisions/0002-postgres-source-of-truth.md:1-19"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/fetch.py:1-56",
+          "backend/app/db/models.py:1-53",
+          "backend/migrations/versions/0002_commit_snapshots.py:1-33"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/fetch.py:1-56",
+          "backend/app/db/models.py:1-53",
+          "backend/app/ingestion/urls.py:1-50"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/fetch.py:1-56",
+          "backend/app/db/models.py:1-53",
+          "backend/app/ingestion/urls.py:1-50"
+        ]
+      }
+    },
+    {
+      "id": "c02",
+      "kind": "concept",
+      "random_hit": 0.07221071322876593,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/files.py:44-96",
+          "backend/tests/test_files.py:1-71",
+          "backend/app/ingestion/files.py:1-43"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/files.py:1-43",
+          "backend/tests/test_files.py:1-71",
+          "backend/app/ingestion/languages.py:145-156"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/files.py:1-43",
+          "backend/tests/test_files.py:1-71",
+          "backend/app/ingestion/files.py:44-96"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/files.py:1-43",
+          "backend/tests/test_files.py:1-71",
+          "backend/app/ingestion/files.py:44-96"
+        ]
+      }
+    },
+    {
+      "id": "c03",
+      "kind": "concept",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 0.0,
+        "recall": 0.0,
+        "rr": 0.0,
+        "top": [
+          "backend/tests/test_snapshots.py:74-149",
+          "frontend/components/LazyCodeView.tsx:1-19",
+          "frontend/lib/tree.ts:1-76"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "backend/app/ingestion/pipeline.py:300-372",
+          "backend/app/ingestion/chunking.py:1-51",
+          "frontend/components/ContextPanel.tsx:178-222"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.125,
+        "top": [
+          "backend/app/ingestion/pipeline.py:300-372",
+          "backend/app/ingestion/pipeline.py:174-253",
+          "backend/app/answering/service.py:1-45"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.125,
+        "top": [
+          "backend/app/ingestion/pipeline.py:300-372",
+          "backend/app/ingestion/pipeline.py:174-253",
+          "backend/app/answering/service.py:1-45"
+        ]
+      }
+    },
+    {
+      "id": "c04",
+      "kind": "concept",
+      "random_hit": 0.07221071322876593,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 0.25,
+        "top": [
+          "README.md:141-200",
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "backend/app/ingestion/pipeline.py:244-299"
+        ]
+      },
+      "semantic": {
+        "hit": 0.0,
+        "recall": 0.0,
+        "rr": 0.0,
+        "top": [
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "README.md:141-200",
+          "backend/app/ingestion/pipeline.py:76-93"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 0.25,
+        "top": [
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "README.md:141-200",
+          "backend/tests/test_snapshots.py:1-73"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 0.25,
+        "top": [
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "README.md:141-200",
+          "backend/tests/test_snapshots.py:1-73"
+        ]
+      }
+    },
+    {
+      "id": "c05",
+      "kind": "named",
+      "random_hit": 0.07221071322876593,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/pipeline.py:76-93",
+          "backend/app/ingestion/pipeline.py:94-173",
+          "backend/tests/test_migrations.py:28-83"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/pipeline.py:76-93",
+          "backend/app/db/models.py:1-53",
+          "backend/migrations/versions/0002_commit_snapshots.py:1-33"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/pipeline.py:76-93",
+          "docs/decisions/0003-background-indexing.md:1-27",
+          "backend/migrations/versions/0002_commit_snapshots.py:1-33"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/pipeline.py:76-93",
+          "backend/app/ingestion/pipeline.py:94-173",
+          "docs/decisions/0003-background-indexing.md:1-27"
+        ]
+      }
+    },
+    {
+      "id": "c06",
+      "kind": "concept",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/pipeline.py:373-441",
+          "backend/app/worker/tasks.py:1-39",
+          "backend/tests/test_worker.py:1-70"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.25,
+        "top": [
+          "docs/decisions/0003-background-indexing.md:1-27",
+          "backend/app/ingestion/pipeline.py:94-173",
+          "backend/tests/test_pipeline.py:154-174"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/pipeline.py:373-441",
+          "docs/decisions/0003-background-indexing.md:1-27",
+          "backend/app/worker/tasks.py:1-39"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/pipeline.py:373-441",
+          "docs/decisions/0003-background-indexing.md:1-27",
+          "backend/app/worker/tasks.py:1-39"
+        ]
+      }
+    },
+    {
+      "id": "c07",
+      "kind": "concept",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/pipeline.py:300-372",
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "backend/tests/test_snapshots.py:150-228"
+        ]
+      },
+      "semantic": {
+        "hit": 0.0,
+        "recall": 0.0,
+        "rr": 0.0,
+        "top": [
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "backend/migrations/versions/0002_commit_snapshots.py:154-183",
+          "backend/migrations/versions/0002_commit_snapshots.py:1-33"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.16666666666666666,
+        "top": [
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "backend/migrations/versions/0002_commit_snapshots.py:154-183",
+          "backend/tests/test_snapshots.py:150-228"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.16666666666666666,
+        "top": [
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "backend/migrations/versions/0002_commit_snapshots.py:154-183",
+          "backend/tests/test_snapshots.py:150-228"
+        ]
+      }
+    },
+    {
+      "id": "c08",
+      "kind": "concept",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/embeddings/openai_embedder.py:1-66",
+          "backend/tests/test_embedder.py:1-73",
+          "README.md:1-80"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/embeddings/openai_embedder.py:1-66",
+          "backend/tests/test_embedder.py:1-73",
+          "backend/app/ingestion/chunking.py:1-51"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/embeddings/openai_embedder.py:1-66",
+          "backend/tests/test_embedder.py:1-73",
+          "backend/.env.example:1-24"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/embeddings/openai_embedder.py:1-66",
+          "backend/tests/test_embedder.py:1-73",
+          "backend/.env.example:1-24"
+        ]
+      }
+    },
+    {
+      "id": "c09",
+      "kind": "concept",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.2,
+        "top": [
+          "frontend/hooks/useConversations.ts:66-145",
+          "backend/tests/fakes.py:1-73",
+          "frontend/lib/fuzzy.ts:1-29"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/answering/service.py:1-45",
+          "frontend/hooks/useConversations.test.ts:93-100",
+          "backend/app/api/schemas.py:78-95"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/answering/service.py:1-45",
+          "frontend/hooks/useConversations.test.ts:15-92",
+          "frontend/hooks/useConversations.ts:1-65"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/answering/service.py:1-45",
+          "frontend/hooks/useConversations.test.ts:15-92",
+          "frontend/hooks/useConversations.ts:1-65"
+        ]
+      }
+    },
+    {
+      "id": "c10",
+      "kind": "concept",
+      "random_hit": 0.07221071322876593,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.25,
+        "top": [
+          "backend/app/retrieval/search.py:1-62",
+          "docs/decisions/0004-commit-snapshots.md:1-39",
+          "backend/app/ingestion/pipeline.py:300-372"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/vectorstore/qdrant_store.py:26-100",
+          "backend/app/vectorstore/qdrant_store.py:101-148",
+          "backend/app/db/models.py:1-53"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/vectorstore/qdrant_store.py:26-100",
+          "backend/app/vectorstore/qdrant_store.py:101-148",
+          "docs/decisions/0004-commit-snapshots.md:1-39"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/vectorstore/qdrant_store.py:26-100",
+          "backend/app/vectorstore/qdrant_store.py:101-148",
+          "docs/decisions/0004-commit-snapshots.md:1-39"
+        ]
+      }
+    },
+    {
+      "id": "c11",
+      "kind": "concept",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.3333333333333333,
+        "top": [
+          "README.md:71-150",
+          "README.md:1-80",
+          "backend/app/api/routes/health.py:1-49"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "README.md:141-200",
+          "backend/app/api/routes/health.py:1-49",
+          "backend/requirements-dev.txt:1-5"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/api/routes/health.py:1-49",
+          "README.md:141-200",
+          "frontend/hooks/useReadiness.ts:1-47"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/api/routes/health.py:1-49",
+          "README.md:141-200",
+          "frontend/hooks/useReadiness.ts:1-47"
+        ]
+      }
+    },
+    {
+      "id": "c12",
+      "kind": "named",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/urls.py:1-50",
+          "backend/tests/test_urls.py:1-45",
+          "backend/app/api/routes/repositories.py:1-79"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "backend/tests/test_urls.py:1-45",
+          "backend/app/ingestion/urls.py:1-50",
+          "backend/app/api/schemas.py:78-95"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "backend/tests/test_urls.py:1-45",
+          "backend/app/ingestion/urls.py:1-50",
+          "README.md:71-150"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/urls.py:1-50",
+          "backend/app/api/routes/repositories.py:1-79",
+          "backend/app/ingestion/pipeline.py:94-173"
+        ]
+      }
+    },
+    {
+      "id": "c13",
+      "kind": "concept",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "frontend/lib/citations.test.ts:1-63",
+          "frontend/lib/citations.ts:1-53",
+          "frontend/components/AnswerBody.test.tsx:1-64"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.3333333333333333,
+        "top": [
+          "frontend/components/ContextPanel.tsx:25-97",
+          "frontend/components/FileView.tsx:1-18",
+          "frontend/lib/citations.ts:1-53"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "frontend/lib/citations.test.ts:1-63",
+          "frontend/lib/citations.ts:1-53",
+          "backend/app/api/schemas.py:78-95"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "frontend/lib/citations.test.ts:1-63",
+          "frontend/lib/citations.ts:1-53",
+          "backend/app/api/schemas.py:78-95"
+        ]
+      }
+    },
+    {
+      "id": "c14",
+      "kind": "concept",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "frontend/hooks/useConversations.ts:1-65",
+          "frontend/app/page.tsx:278-357",
+          "frontend/components/SettingsView.tsx:27-106"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "frontend/hooks/useConversations.ts:1-65",
+          "frontend/hooks/useConversations.ts:146-151",
+          "frontend/hooks/useConversations.test.ts:1-14"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "frontend/hooks/useConversations.ts:1-65",
+          "frontend/hooks/useConversations.test.ts:1-14",
+          "frontend/hooks/useConversations.ts:146-151"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "frontend/hooks/useConversations.ts:1-65",
+          "frontend/hooks/useConversations.test.ts:1-14",
+          "frontend/hooks/useConversations.ts:146-151"
+        ]
+      }
+    },
+    {
+      "id": "c15",
+      "kind": "concept",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/core/logging.py:1-24",
+          "backend/app/main.py:1-60",
+          "backend/app/api/routes/repositories.py:1-79"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/core/logging.py:1-24",
+          "backend/app/main.py:1-60",
+          "backend/migrations/versions/0002_commit_snapshots.py:1-33"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/core/logging.py:1-24",
+          "backend/app/main.py:1-60",
+          "README.md:141-200"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/core/logging.py:1-24",
+          "backend/app/main.py:1-60",
+          "README.md:141-200"
+        ]
+      }
+    },
+    {
+      "id": "c16",
+      "kind": "named",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/pipeline.py:1-75",
+          "backend/app/ingestion/pipeline.py:244-299",
+          "backend/app/embeddings/openai_embedder.py:1-66"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.2,
+        "top": [
+          "backend/app/ingestion/pipeline.py:76-93",
+          "backend/app/embeddings/base.py:1-18",
+          "backend/app/ingestion/pipeline.py:244-299"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "backend/app/ingestion/pipeline.py:244-299",
+          "backend/app/ingestion/pipeline.py:1-75",
+          "backend/app/embeddings/base.py:1-18"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/ingestion/pipeline.py:1-75",
+          "backend/app/ingestion/pipeline.py:244-299",
+          "backend/app/embeddings/base.py:1-18"
+        ]
+      }
+    },
+    {
+      "id": "c17",
+      "kind": "concept",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/vectorstore/qdrant_store.py:26-100",
+          "backend/tests/conftest.py:1-79",
+          "backend/app/api/routes/health.py:1-49"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/vectorstore/qdrant_store.py:26-100",
+          "docs/decisions/0002-postgres-source-of-truth.md:1-19",
+          "backend/app/db/models.py:1-53"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/vectorstore/qdrant_store.py:26-100",
+          "backend/app/core/providers.py:81-87",
+          "backend/app/vectorstore/qdrant_store.py:101-148"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/vectorstore/qdrant_store.py:26-100",
+          "backend/app/core/providers.py:81-87",
+          "backend/app/vectorstore/qdrant_store.py:101-148"
+        ]
+      }
+    },
+    {
+      "id": "c18",
+      "kind": "concept",
+      "random_hit": 0.10657327940547823,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 0.25,
+        "top": [
+          "backend/app/ingestion/pipeline.py:244-299",
+          "backend/tests/test_worker.py:1-70",
+          "backend/app/ingestion/pipeline.py:174-253"
+        ]
+      },
+      "semantic": {
+        "hit": 0.0,
+        "recall": 0.0,
+        "rr": 0.0,
+        "top": [
+          "docs/decisions/0003-background-indexing.md:1-27",
+          "backend/app/ingestion/pipeline.py:1-75",
+          "backend/app/ingestion/pipeline.py:94-173"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 0.5,
+        "top": [
+          "docs/decisions/0003-background-indexing.md:1-27",
+          "backend/app/api/routes/repositories.py:1-79",
+          "backend/app/ingestion/pipeline.py:244-299"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 0.5,
+        "rr": 0.5,
+        "top": [
+          "docs/decisions/0003-background-indexing.md:1-27",
+          "backend/app/api/routes/repositories.py:1-79",
+          "backend/app/ingestion/pipeline.py:244-299"
+        ]
+      }
+    },
+    {
+      "id": "c19",
+      "kind": "named",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.2,
+        "top": [
+          "backend/app/api/schemas.py:78-95",
+          "README.md:1-80",
+          "docs/decisions/0002-postgres-source-of-truth.md:1-19"
+        ]
+      },
+      "semantic": {
+        "hit": 0.0,
+        "recall": 0.0,
+        "rr": 0.0,
+        "top": [
+          "docs/decisions/0001-custom-rag-pipeline.md:1-20",
+          "backend/app/api/schemas.py:78-95",
+          "backend/app/ingestion/pipeline.py:76-93"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.125,
+        "top": [
+          "backend/app/api/schemas.py:78-95",
+          "docs/decisions/0002-postgres-source-of-truth.md:1-19",
+          "README.md:1-80"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 1.0,
+        "top": [
+          "backend/app/api/routes/chat.py:1-70",
+          "backend/app/api/schemas.py:78-95",
+          "docs/decisions/0002-postgres-source-of-truth.md:1-19"
+        ]
+      }
+    },
+    {
+      "id": "c20",
+      "kind": "concept",
+      "random_hit": 0.03669724770642202,
+      "keyword": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "docs/decisions/0003-background-indexing.md:1-27",
+          "backend/app/worker/tasks.py:1-39",
+          "backend/tests/test_pipeline.py:154-174"
+        ]
+      },
+      "semantic": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.25,
+        "top": [
+          "docs/decisions/0003-background-indexing.md:1-27",
+          "backend/app/ingestion/pipeline.py:1-75",
+          "backend/app/worker/celery_app.py:1-39"
+        ]
+      },
+      "hybrid": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "docs/decisions/0003-background-indexing.md:1-27",
+          "backend/app/worker/tasks.py:1-39",
+          "backend/app/worker/celery_app.py:1-39"
+        ]
+      },
+      "hybrid+graph": {
+        "hit": 1.0,
+        "recall": 1.0,
+        "rr": 0.5,
+        "top": [
+          "docs/decisions/0003-background-indexing.md:1-27",
+          "backend/app/worker/tasks.py:1-39",
+          "backend/app/worker/celery_app.py:1-39"
+        ]
+      }
+    }
+  ],
+  "seconds": 5.5
+}
