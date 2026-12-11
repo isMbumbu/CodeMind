@@ -10,5 +10,6 @@
   "i02": {"verdict": "partly_declined", "evidence": "Since the `Signer` source is not part of the provided excerpts, we cannot determine from the shown code whether a constant-time comparison ... is used (the labelled code was not retrieved)"},
   "i04": {"verdict": "answered", "evidence": "Explains rotation from the retrieved signer code; the flagged phrase is a caveat about an empty `secret_keys` list"},
   "i09": {"verdict": "answered", "evidence": "Answers from the serializer docs; the flagged phrase is a caveat about `iter_unsigners` ordering (the labelled code was not retrieved)"},
-  "i15": {"verdict": "answered", "evidence": "Explains the timestamp from the retrieved timed.py code; the flagged phrase is a caveat about `self.sep`"}
+  "i15": {"verdict": "answered", "evidence": "Explains the timestamp from the retrieved timed.py code; the flagged phrase is a caveat about `self.sep`"},
+  "iu7": {"verdict": "declined", "evidence": "No `logging` module import or logging calls appear in any of the provided source excerpts; failures are reported by raising exceptions"}
 }
