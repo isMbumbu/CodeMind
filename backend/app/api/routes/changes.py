@@ -14,7 +14,12 @@ from app.api.change_schemas import (
     ChangedSymbolOut,
     ChangeReportOut,
     ChangeRequest,
+    CheckItemOut,
     EnvVarOut,
+    FileMoveOut,
+    FreshnessOut,
+    ImportSiteOut,
+    ReviewOut,
     RiskOut,
     RouteChangeOut,
 )
@@ -24,6 +29,7 @@ from app.api.graph_out import describe, evidence_out, impact_node_out
 from app.auth.service import Viewer
 from app.changes.analysis import ChangeReport
 from app.changes.github import GitHubClient, GitHubError
+from app.changes.review import ImportSite, Review
 from app.changes.service import ChangeAnalysis, analyze_remote_change
 from app.core.config import Settings, get_settings
 from app.core.providers import get_installation_tokens, get_rate_limiter
@@ -114,6 +120,42 @@ def _node(report: ChangeReport, key: str) -> NodeOut:
     return describe(index, key)
 
 
+def _review_out(review: Review) -> ReviewOut:
+    def site(s: ImportSite) -> ImportSiteOut:
+        return ImportSiteOut(path=s.path, line=s.line, specifier=s.specifier)
+
+    f = review.freshness
+    return ReviewOut(
+        headline=review.headline,
+        reasons=review.reasons,
+        confirmed=review.confirmed,
+        checklist=[
+            CheckItemOut(text=c.text, evidence=evidence_out(c.evidence) if c.evidence else None)
+            for c in review.checklist
+        ],
+        moves=[
+            FileMoveOut(
+                old_path=m.old_path,
+                new_path=m.new_path,
+                analysed=m.analysed,
+                still_importing=[site(s) for s in m.still_importing],
+                updated=[site(s) for s in m.updated],
+            )
+            for m in review.moves
+        ],
+        freshness=FreshnessOut(
+            state=f.state,
+            created_at=f.created_at.isoformat() if f.created_at else None,
+            age_days=f.age_days(),
+            base_ref=f.base_ref,
+            commits_behind=f.commits_behind,
+            stale=f.stale(),
+        ),
+        test_files=review.test_files,
+        app_shell=review.app_shell,
+    )
+
+
 def to_out(analysis: ChangeAnalysis) -> ChangeReportOut:
     report, cs = analysis.report, analysis.change_set
     after, before = report.after, report.before
@@ -155,7 +197,7 @@ def to_out(analysis: ChangeAnalysis) -> ChangeReportOut:
         base_sha=cs.base_sha,
         head_sha=cs.head_sha,
         indexed_sha=analysis.indexed_sha,
-        level=report.level,
+        level=analysis.review.level if analysis.review else report.level,
         additions=sum(c.additions for c in report.files),
         deletions=sum(c.deletions for c in report.files),
         files=[
@@ -198,8 +240,9 @@ def to_out(analysis: ChangeAnalysis) -> ChangeReportOut:
                 nodes=[_node(report, k) for k in r.nodes],
                 evidence=[evidence_out(e) for e in r.evidence],
             )
-            for r in report.risks
+            for r in (analysis.review.risks if analysis.review else report.risks)
         ],
         notes=analysis.notes,
+        review=_review_out(analysis.review) if analysis.review else None,
         markdown="",
     )

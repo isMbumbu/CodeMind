@@ -133,6 +133,10 @@ class ChangeReport:
     before: GraphIndex
     after: GraphIndex
     analyzed_files: set[str] = field(default_factory=set)  # changed files whose language is analysed
+    # Every analysed file's facts before and after the change (the snapshot, with changed files at
+    # base or head): the review reads raw imports from them, e.g. of stylesheets the graph omits.
+    base_facts: dict[str, FileFacts] = field(default_factory=dict)
+    head_facts: dict[str, FileFacts] = field(default_factory=dict)
 
     @property
     def level(self) -> RiskLevel | None:
@@ -293,6 +297,8 @@ def analyze_change(
         before=base,
         after=head,
         analyzed_files=set(before) | set(after),
+        base_facts=base_facts,
+        head_facts=head_facts,
     )
     report.risks = _risks(report, base, touched)
     return report

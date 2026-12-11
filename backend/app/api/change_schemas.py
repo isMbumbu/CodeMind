@@ -87,6 +87,47 @@ class EnvVarOut(BaseModel):
     evidence: EvidenceOut
 
 
+class ImportSiteOut(BaseModel):
+    path: str
+    line: int
+    specifier: str
+
+
+class FileMoveOut(BaseModel):
+    old_path: str
+    new_path: str | None = Field(description="null: deleted")
+    analysed: bool = Field(description="Code CodeMind analyses; otherwise a stylesheet, image, data...")
+    still_importing: list[ImportSiteOut] = Field(description="Files that still import the old path")
+    updated: list[ImportSiteOut] = Field(description="Files that imported it and now import the new path")
+
+
+class FreshnessOut(BaseModel):
+    state: str | None = Field(description="open | closed | merged; null for a commit range")
+    created_at: str | None
+    age_days: int | None
+    base_ref: str | None
+    commits_behind: int | None = Field(description="Commits on the base branch the change does not have")
+    stale: bool
+
+
+class CheckItemOut(BaseModel):
+    text: str
+    evidence: EvidenceOut | None = None
+
+
+class ReviewOut(BaseModel):
+    """What a reviewer needs first: a verdict, the reasons, what passed and what to verify."""
+
+    headline: str
+    reasons: list[str]
+    confirmed: list[str] = Field(description="Checks that ran and found nothing wrong")
+    checklist: list[CheckItemOut] = Field(description="What to verify by hand, from the graph")
+    moves: list[FileMoveOut]
+    freshness: FreshnessOut
+    test_files: int = Field(description="Test files in the repository at the indexed commit")
+    app_shell: list[str] = Field(description="Dependent keys that are the application's shell (entry files)")
+
+
 class ChangeReportOut(BaseModel):
     kind: Literal["pull_request", "compare"]
     number: int | None
@@ -111,4 +152,5 @@ class ChangeReportOut(BaseModel):
     new_env: list[EnvVarOut]
     risks: list[RiskOut]
     notes: list[str]
+    review: ReviewOut | None = None
     markdown: str = Field(description="The report as Markdown with links to the cited lines")

@@ -6093,3 +6093,89 @@ body.is-resizing iframe {
   color: var(--text);
   text-align: right;
 }
+
+/* Change Risk: the reviewer's summary (verdict, reasons, checklist, what passed) */
+.review {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+}
+.review-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.review-fresh {
+  font-size: 12px;
+  color: var(--muted);
+}
+.review-fresh.stale {
+  color: var(--warn);
+}
+.review-reasons {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-2);
+  font-size: 13px;
+  display: grid;
+  gap: 3px;
+}
+.review-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 14px 24px;
+}
+.review-cols h4 {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.review-checklist,
+.review-confirmed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.review-checklist label {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.review-checklist input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.review-checklist li .evidence-link {
+  margin-left: 24px;
+}
+.review-checklist li.done span {
+  color: var(--subtle);
+  text-decoration: line-through;
+}
+.review-confirmed li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--text-2);
+}
+.review-confirmed li svg {
+  color: var(--accent);
+  flex: none;
+  margin-top: 3px;
+}
+.shell-toggle {
+  margin: 6px 12px 2px;
+}
