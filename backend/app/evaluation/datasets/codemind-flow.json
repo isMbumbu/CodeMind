@@ -1,0 +1,215 @@
+{
+ "repository": "ismbumbu/codemind",
+ "commit": "02fb28839e6d47a136ea9ada42a4c0edece609de",
+ "labelled_by": "Claude (AI assistant), from the source; not yet reviewed by a second person",
+ "labelling_rules": [
+  "Call-path set: written on 2026-12-11 before the call-path retrieval change it is used to measure, and before any method was run on it.",
+  "Each question needs several places in the code; every step of the path is labelled separately, so recall@k is the share of the path retrieved.",
+  "A step is labelled at the call site in the caller, or at the called definition when what it does is part of the question.",
+  "An excerpt counts as relevant if it overlaps a labelled range in the same file.",
+  "kind=named: the question names a definition in code form; kind=concept: it describes behaviour in words."
+ ],
+ "retrieval": [
+  {
+   "id": "f01",
+   "kind": "named",
+   "question": "Trace `create_repository`: which functions does a new repository go through until its code is cloned?",
+   "relevant": [
+    {
+     "path": "backend/app/api/routes/repositories.py",
+     "start": 78,
+     "end": 78
+    },
+    {
+     "path": "backend/app/api/routes/repositories.py",
+     "start": 51,
+     "end": 52
+    },
+    {
+     "path": "backend/app/worker/dispatch.py",
+     "start": 10,
+     "end": 14
+    },
+    {
+     "path": "backend/app/worker/tasks.py",
+     "start": 27,
+     "end": 39
+    },
+    {
+     "path": "backend/app/ingestion/pipeline.py",
+     "start": 123,
+     "end": 123
+    }
+   ]
+  },
+  {
+   "id": "f02",
+   "kind": "concept",
+   "question": "When a user asks a question in chat, which functions run between the HTTP endpoint and the call to the language model?",
+   "relevant": [
+    {
+     "path": "backend/app/api/routes/chat.py",
+     "start": 43,
+     "end": 53
+    },
+    {
+     "path": "backend/app/retrieval/search.py",
+     "start": 35,
+     "end": 36
+    },
+    {
+     "path": "backend/app/answering/service.py",
+     "start": 35,
+     "end": 45
+    },
+    {
+     "path": "backend/app/answering/llm.py",
+     "start": 30,
+     "end": 48
+    }
+   ]
+  },
+  {
+   "id": "f03",
+   "kind": "named",
+   "question": "What does `semantic_search` call to turn a question into ranked chunks, and what do those calls do?",
+   "relevant": [
+    {
+     "path": "backend/app/retrieval/search.py",
+     "start": 35,
+     "end": 36
+    },
+    {
+     "path": "backend/app/embeddings/openai_embedder.py",
+     "start": 52,
+     "end": 66
+    },
+    {
+     "path": "backend/app/vectorstore/qdrant_store.py",
+     "start": 126,
+     "end": 138
+    }
+   ]
+  },
+  {
+   "id": "f04",
+   "kind": "concept",
+   "question": "When a repository is re-indexed from the API, how does the request reach the indexing pipeline?",
+   "relevant": [
+    {
+     "path": "backend/app/api/routes/repositories.py",
+     "start": 117,
+     "end": 118
+    },
+    {
+     "path": "backend/app/api/routes/repositories.py",
+     "start": 51,
+     "end": 52
+    },
+    {
+     "path": "backend/app/worker/dispatch.py",
+     "start": 10,
+     "end": 14
+    },
+    {
+     "path": "backend/app/worker/tasks.py",
+     "start": 27,
+     "end": 39
+    }
+   ]
+  },
+  {
+   "id": "f05",
+   "kind": "named",
+   "question": "Which functions does `run_index_job` rely on to collect files, split them into chunks, embed them and store the vectors?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/pipeline.py",
+     "start": 123,
+     "end": 131
+    },
+    {
+     "path": "backend/app/ingestion/files.py",
+     "start": 44,
+     "end": 96
+    },
+    {
+     "path": "backend/app/ingestion/chunking.py",
+     "start": 20,
+     "end": 51
+    },
+    {
+     "path": "backend/app/ingestion/pipeline.py",
+     "start": 271,
+     "end": 276
+    },
+    {
+     "path": "backend/app/vectorstore/qdrant_store.py",
+     "start": 117,
+     "end": 124
+    }
+   ]
+  },
+  {
+   "id": "f06",
+   "kind": "concept",
+   "question": "When a repository is deleted, which code removes its vectors from the vector store?",
+   "relevant": [
+    {
+     "path": "backend/app/api/routes/repositories.py",
+     "start": 128,
+     "end": 134
+    },
+    {
+     "path": "backend/app/vectorstore/qdrant_store.py",
+     "start": 68,
+     "end": 75
+    }
+   ]
+  },
+  {
+   "id": "f07",
+   "kind": "named",
+   "question": "Follow `api.ask` from the frontend: what calls it, what request does it send, and which backend function answers it?",
+   "relevant": [
+    {
+     "path": "frontend/hooks/useConversations.ts",
+     "start": 95,
+     "end": 95
+    },
+    {
+     "path": "frontend/lib/api.ts",
+     "start": 113,
+     "end": 117
+    },
+    {
+     "path": "frontend/lib/api.ts",
+     "start": 88,
+     "end": 99
+    },
+    {
+     "path": "backend/app/api/routes/chat.py",
+     "start": 28,
+     "end": 36
+    }
+   ]
+  },
+  {
+   "id": "f08",
+   "kind": "concept",
+   "question": "Where does a finished index job make the new snapshot the one chat reads, and where does chat read it?",
+   "relevant": [
+    {
+     "path": "backend/app/ingestion/pipeline.py",
+     "start": 280,
+     "end": 290
+    },
+    {
+     "path": "backend/app/api/routes/chat.py",
+     "start": 40,
+     "end": 48
+    }
+   ]
+  }
+ ]
+}
