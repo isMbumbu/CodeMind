@@ -14,3 +14,6 @@ build/
 *.tsbuildinfo
 .mypy_cache/
 .ruff_cache/
+deploy/rehearsal.env
+deploy/*.env
+!deploy/env.production.example

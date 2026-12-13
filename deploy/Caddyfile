@@ -1,0 +1,18 @@
+# HTTPS for the site and the API. Certificates are obtained and renewed automatically.
+# CADDY_GLOBAL_OPTIONS: optional, e.g. "email you@example.com" for expiry notices from the
+# certificate authority. The local rehearsal sets "local_certs" (a private, untrusted CA).
+{
+	{$CADDY_GLOBAL_OPTIONS}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header -Server
+	reverse_proxy frontend:3000
+}
+
+api.{$DOMAIN} {
+	encode zstd gzip
+	header -Server
+	reverse_proxy api:8000
+}

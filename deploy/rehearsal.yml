@@ -1,0 +1,20 @@
+# Local rehearsal of the production stack, on this machine, before renting a server:
+#   docker compose -p codemind-rehearsal --env-file deploy/rehearsal.env \
+#     -f docker-compose.yml -f docker-compose.prod.yml -f deploy/rehearsal.yml up -d --build
+# Differences from production: certificates from Caddy's private CA (CADDY_GLOBAL_OPTIONS=local_certs
+# in the env file), and embeddings from the Ollama already running on this machine instead of the
+# ollama service (no 1-2 GB image download). Everything else is the production configuration.
+x-host-ollama: &host-ollama
+  OPENAI_BASE_URL: http://host.docker.internal:11434/v1
+
+services:
+  api:
+    environment: *host-ollama
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  worker:
+    environment: *host-ollama
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  ollama:
+    profiles: ["production-only"]
+  ollama-pull:
+    profiles: ["production-only"]

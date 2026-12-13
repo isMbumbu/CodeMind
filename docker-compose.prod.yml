@@ -1,0 +1,115 @@
+# Production: one server, HTTPS by Caddy, models for embeddings on the server (Ollama).
+#   cp deploy/env.production.example .env   # on the server; fill in every value
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# See docs/deployment.md. Values marked :? must be set, or Compose refuses to start.
+
+x-prod-env: &prod-env
+  DATABASE_URL: postgresql+psycopg://codemind:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/codemind
+  # Embeddings run on this server, so private code never leaves it.
+  OPENAI_BASE_URL: http://ollama:11434/v1
+  OPENAI_API_KEY: ""
+  EMBEDDING_MODEL: nomic-embed-text
+  EMBEDDING_DIMENSIONS: "768"
+  EMBEDDING_BASE_URL: ""
+  EMBEDDING_API_KEY: ""
+  EMBEDDING_MAX_INPUT_TOKENS: "2048"
+  EMBEDDING_DOCUMENT_PREFIX: "search_document: "
+  EMBEDDING_QUERY_PREFIX: "search_query: "
+  QDRANT_COLLECTION: code_chunks_nomic
+  # Chat: a hosted model, used for public repositories only (private chat is refused).
+  CHAT_MODEL: ${CHAT_MODEL:-openai/gpt-oss-120b}
+  CHAT_BASE_URL: ${CHAT_BASE_URL:-https://api.groq.com/openai/v1}
+  CHAT_API_KEY: ${CHAT_API_KEY:?set CHAT_API_KEY}
+  # Addresses. An https PUBLIC_API_URL turns on production mode (secure cookies, no /docs).
+  PUBLIC_API_URL: https://api.${DOMAIN:?set DOMAIN}
+  FRONTEND_URL: https://${DOMAIN}
+  CORS_ORIGINS: '["https://${DOMAIN}"]'
+  COOKIE_SECURE: "true"
+  # Only Caddy, on the internal network, may set X-Forwarded-For.
+  TRUSTED_PROXIES: '["172.30.0.0/24"]'
+  GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?set GITHUB_CLIENT_ID}
+  GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?set GITHUB_CLIENT_SECRET}
+  SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+  DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY}
+  ADMIN_GITHUB_IDS: ${ADMIN_GITHUB_IDS:?set ADMIN_GITHUB_IDS}
+
+x-restart: &restart
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "20m", max-file: "5"}
+
+services:
+  caddy:
+    <<: *restart
+    image: caddy:2.10-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      CADDY_GLOBAL_OPTIONS: ${CADDY_GLOBAL_OPTIONS:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api, frontend]
+    networks: {default: {ipv4_address: 172.30.0.10}}
+
+  api:
+    <<: *restart
+    environment: *prod-env
+    ports: !reset []
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  worker:
+    <<: *restart
+    environment: *prod-env
+
+  frontend:
+    <<: *restart
+    build:
+      args: {NEXT_PUBLIC_API_URL: "https://api.${DOMAIN}"}
+    ports: !reset []
+
+  postgres:
+    <<: *restart
+    environment:
+      POSTGRES_DB: codemind
+      POSTGRES_USER: codemind
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports: !reset []
+
+  redis:
+    <<: *restart
+    ports: !reset []
+
+  qdrant:
+    <<: *restart
+    ports: !reset []
+
+  ollama:
+    <<: *restart
+    image: ollama/ollama:0.40.22
+    volumes: ["ollama_models:/root/.ollama"]
+
+  # One-off: downloads the embedding model into the ollama volume, then exits. It retries while
+  # the ollama service starts.
+  ollama-pull:
+    image: ollama/ollama:0.40.22
+    environment: {OLLAMA_HOST: "ollama:11434"}
+    entrypoint: ["sh", "-c", "for i in $$(seq 1 20); do ollama pull nomic-embed-text && exit 0; sleep 3; done; exit 1"]
+    depends_on: [ollama]
+    restart: "no"
+
+networks:
+  default:
+    ipam:
+      config: [{subnet: 172.30.0.0/24}]
+
+volumes:
+  caddy_data:
+  caddy_config:
+  ollama_models:

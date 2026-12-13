@@ -327,7 +327,8 @@ once per server.
   deny-all content security policy, and HSTS in production.
 - **The API port** is published on `127.0.0.1` only. A reverse proxy serves it publicly.
 
-**Deploying.** Put the frontend and the API behind an HTTPS reverse proxy (Caddy, nginx or a
+**Deploying.** The production setup (one server, Caddy for HTTPS, embeddings on the server) is
+`docker-compose.prod.yml`; see [docs/deployment.md](docs/deployment.md). In general, put the frontend and the API behind an HTTPS reverse proxy (Caddy, nginx or a
 platform's load balancer), ideally on one site: `codemind.example.com` plus `api.codemind.example.com`.
 Then set:
 
