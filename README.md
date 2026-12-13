@@ -55,10 +55,10 @@ codebase are answered from retrieved code with line-level citations.
   - the graph's caller lists had 92–100% precision and 92–100% recall.
 
   The sets are small and labelled by one author; [results, failures and caveats](docs/evaluation/README.md).
-- **Answers are measured too (partly).** On 24 of 25 itsdangerous questions, 94% of citations
-  pointed at code that was sent, and all 7 unanswerable questions answered were declined (read by
-  hand). Numbering each excerpt line raised line-accurate citations from 75% to 95% on the first 12
-  questions; the rest wait on the model's daily limit. See [answer evaluation](docs/evaluation/answers/README.md).
+- **Answers are measured too.** On 25 itsdangerous questions with numbered excerpt lines, 97% of
+  citations pointed at code that was sent, and 93% of those that could be checked at the right lines (81% before). 7 of 8
+  questions about features the library lacks were declined (read by hand). Two answers wrote
+  their references in a form the app cannot link. See [answer evaluation](docs/evaluation/answers/README.md).
 - **Code intelligence from static analysis.** Python (`ast`) and JavaScript/TypeScript
   (Tree-sitter) files are parsed into definitions, imports, calls, renders, routes, HTTP requests,
   models and environment reads. These are linked into a graph per indexed commit, with frontend
@@ -364,9 +364,8 @@ private code is never sent to a hosted model. Public repositories work with any 
   unlike the code (for example "never indexed" for a `SKIP_DIRS` list) are missed by every method.
 - Citations list every chunk that was retrieved. The answer's inline references are not yet
   verified against them.
-- Answer quality is measured on one repository only, and the runs are partial (24 of 25 baseline,
-  12 of 25 after the line-number change) because of the free model's daily token limit. The
-  labelled sets are small and were labelled by one author.
+- Answer quality is measured on one repository only (25 questions). The CodeMind answer set has
+  not been run yet. The labelled sets are small and were labelled by one author.
 - Questions that follow a call path across several functions are answered less well: search
   found 42% of the steps on a [call-path set](docs/evaluation/call-paths.md), against 97.5% of
   single-place answers. Calls through typed parameters are not linked yet.

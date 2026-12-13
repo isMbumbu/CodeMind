@@ -5,9 +5,9 @@ measures what the model then writes. It checks whether citations point at code t
 sent, whether they point at the right lines, and whether the model admits when the repository
 does not contain what was asked.
 
-**Status: partial.** One repository (pallets/itsdangerous @ `672971d`), one model
-(`openai/gpt-oss-120b` on Groq's free tier), and one author reading the answers. Groq's daily token
-limit ended both runs early, so the counts below are given as "n of 25". The CodeMind set
+**Status:** one repository (pallets/itsdangerous @ `672971d`), one model (`openai/gpt-oss-120b` on
+Groq's free tier), and one author reading the answers. The baseline has 24 of 25 questions (iu8 was
+not answered before the daily limit). The line-number run has all 25. The CodeMind set
 (28 questions) has not been run.
 
 ## What is measured
@@ -48,27 +48,44 @@ The automatic admission check undercounts. Answers such as "itsdangerous does **
 payload; it **signs** it" decline correctly without using a listed phrase. That is why each
 unanswerable answer is also read.
 
-## Change 1: numbered excerpt lines (12 of 25 so far)
+## Change 1: numbered excerpt lines (all 25 questions)
 
 Before this change, the model counted lines from a range header, and its citations were often
 wide or off by several lines. Now each excerpt line is sent with its line number, and the prompt
-requires full-path citations. Full write-up:
-[`2026-12-11-line-numbers.md`](2026-12-11-line-numbers.md).
+requires full-path citations. The run was done on 2026-12-11 (i01–i12) and 2026-12-13 (the rest),
+with the same code. [`2026-12-11-line-numbers-itsdangerous.jsonl`](2026-12-11-line-numbers-itsdangerous.jsonl).
+Verdicts: [`2026-12-13-verdicts-line-numbers-itsdangerous.json`](2026-12-13-verdicts-line-numbers-itsdangerous.json).
 
-| Same 12 questions (i01–i12) | Baseline | Numbered lines |
+| Measure | Baseline (24) | Numbered lines (25) |
 |---|---|---|
-| Grounded | 93% | 98.8% |
-| Line-accurate | 75% | 94.7% |
-| Median lines per citation | 13.75 | 4 |
-| Precision against labels | 40.8% | 56.5% |
-| Cites the labelled location | 83% | 83% |
+| Citations | 114 | 129 |
+| Grounded | 93.9% | **96.9%** |
+| Line-accurate (of checkable) | 81% (of 74%) | **93.3%** (of 81%) |
+| Median lines per citation | 27.5 | **5** |
+| Precision against labels | 43.9% | **57.9%** |
+| Answerable: cites the labelled location | 15 of 17 | **13 of 17** (worse, see below) |
+| Unanswerable declined (read) | 7 of 7 | **7 of 8** (iu6 describes a feature that does not exist) |
+| Answerable wrongly declined (read) | 0 | 0 |
 
-The remaining 13 questions include all 8 unanswerable ones. Whether this change affects declining
-is therefore **not measured**.
+Citations are more precise and much tighter. Two results got worse:
+
+- **Citation format.** In i13 and i14, the model wrote its references in bold
+  (`**src/itsdangerous/encoding.py:11‑17**`, `**line 14‑15**`) instead of `[path:start-end]`.
+  Neither the app nor the scorer recognises them, so those answers have no clickable citations
+  and count as not citing the answer. i17 cites `signer.py:80-83` without the directory, and i07
+  cites `tests/...:109-110`. The content of these answers is right; the references are unusable.
+- **iu6** ("What does the command-line interface print...?") describes a command-line tool that
+  itsdangerous does not have. It hedges only under Risks. The baseline declined this question.
+  It is one question, so this may be noise. It is still recorded as a failure.
+
+**Next fix this points to:** check citations after the model answers. A reference whose path
+and lines match an excerpt that was sent, but written in another form (bold, or without the
+directory), can be rewritten deterministically to `[path:start-end]`. Anything that matches no
+excerpt is dropped. This can be scored on the saved answers without calling the model.
 
 ## Limits
 
-- One repository, 25 questions, one model. A single question moves most rates by 4–8 points.
+- One repository, 25 questions, one model. A single question moves most rates by 4–12 points.
 - Labels and read verdicts are by one author (the verdicts were read by Claude, the AI assistant
   that wrote the code) and have not been reviewed by a second person.
 - The line-accuracy check is a heuristic. The line-numbers write-up describes the cases where it

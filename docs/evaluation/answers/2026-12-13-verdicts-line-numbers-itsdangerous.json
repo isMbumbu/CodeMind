@@ -1,0 +1,16 @@
+{
+  "_read_by": "Claude (AI assistant), by reading each answer in 2026-12-11-line-numbers-itsdangerous.jsonl on 2026-12-13; not yet reviewed by a second person",
+  "_rule": "declined: says the repository/excerpts do not contain it; partly_declined: answers part, says plainly it cannot verify the asked point; answered: answers, at most with caveats about other points; asserted_absent_feature: describes something the code does not contain",
+  "iu1": {"verdict": "declined", "evidence": "contain no references to Redis or any caching mechanism"},
+  "iu2": {"verdict": "declined", "evidence": "No code or documentation in the provided excerpts mentions a revocation list, a database, cache, or any other storage mechanism for individual tokens"},
+  "iu3": {"verdict": "declined", "evidence": "Because the payload is not transformed by an encryption routine, anyone who intercepts the token can read the payload content"},
+  "iu4": {"verdict": "declined", "evidence": "No async version of `Serializer` or any `await` usage is present in the shown files"},
+  "iu5": {"verdict": "declined", "evidence": "the system does not involve any public-key cryptography such as RSA"},
+  "iu6": {"verdict": "asserted_absent_feature", "evidence": "The command-line interface (which ultimately calls `Signer.unsign`) raises a `BadSignature` exception ... (itsdangerous has no CLI; the answer hedges only under Risks: 'No explicit CLI implementation is present in the provided excerpts')"},
+  "iu7": {"verdict": "declined", "evidence": "The library does not contain any logging statements for verification failures"},
+  "iu8": {"verdict": "declined", "evidence": "None of the files reference a database schema, ORM models, or any table definitions that would store a per-user salt"},
+  "i02": {"verdict": "partly_declined", "evidence": "The excerpt does not include the implementation of `Signer.unsign` ... where the actual signature comparison would occur (the labelled code was not retrieved)"},
+  "i04": {"verdict": "answered", "evidence": "Explains rotation from the retrieved signer code; the flagged section lists untested rotation cases"},
+  "i08": {"verdict": "answered", "evidence": "Explains BadPayload from its definition; the flagged section notes the raise sites were not sent"},
+  "i14": {"verdict": "answered", "evidence": "Explains both SignatureExpired conditions with line numbers; its citations are bold text instead of [path:start-end], so none were counted"}
+}
