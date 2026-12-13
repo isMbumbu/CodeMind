@@ -1,4 +1,8 @@
-# Numbered excerpt lines: effect on answer citations (itsdangerous, partial run)
+# Numbered excerpt lines: effect on answer citations (itsdangerous)
+
+**Update 2026-12-13:** the run was completed (25 of 25). The full results, including the
+unanswerable questions and two regressions, are in [README.md](README.md#change-1-numbered-excerpt-lines-all-25-questions).
+The first-12 comparison below is kept as it was written.
 
 **Change:** each excerpt line sent to the model starts with its line number in the file
 (`200| def derive_key(...)`). The prompt asks for the full path in every citation, with an example.
