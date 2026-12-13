@@ -358,7 +358,8 @@ private code is never sent to a hosted model. Public repositories work with any 
 - Private repositories need the GitHub App. Pull request comments and webhooks (analysing each pull
   request automatically) are not built yet. A repository the App loses access to fails on its next
   re-index, with a message saying so.
-- Chunks are line windows rather than functions or classes. Fusion keeps each method's first
+- Chunks are line windows by default. Chunking by definition (`CHUNKING_STRATEGY=symbol`) and
+  adding neighbouring chunks were both measured and found no better. Fusion keeps each method's first
   result, but can still drop a lower-ranked result that only one method found. Questions worded
   unlike the code (for example "never indexed" for a `SKIP_DIRS` list) are missed by every method.
 - Citations list every chunk that was retrieved. The answer's inline references are not yet
@@ -391,8 +392,11 @@ private code is never sent to a hosted model. Public repositories work with any 
    comment; analyses in the background and stored for large changes; a labelled set of past pull
    requests (for example ones later reverted or fixed) to measure the risk rules. The analysis
    itself is done (see above).
-2. **Code intelligence:** symbol-aware chunking using the definitions the analyzer already
-   extracts. The code graph, hybrid retrieval and change impact are done.
+2. **Code intelligence:** link calls made through typed parameters (`store.search` where
+   `store: QdrantVectorStore`), the main gap left on [call-path questions](docs/evaluation/call-paths.md).
+   The code graph, hybrid retrieval, change impact and call-path context in chat are done.
+   Definition-based chunking was built and measured, and it did not help, so it is off by default
+   ([results](docs/evaluation/README.md)).
 3. **Agent:** OpenAI tool calling over `search_code`, `read_file`, `find_symbol`, `find_references`
    and `get_dependencies`; citation verification; an "insufficient evidence" fallback; architecture,
    flow tracing, bug analysis and test generation modes.
