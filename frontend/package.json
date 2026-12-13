@@ -2,7 +2,7 @@
   "name": "codemind-frontend",
   "version": "0.2.0",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "UNLICENSED",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

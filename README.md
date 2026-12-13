@@ -408,8 +408,7 @@ private code is never sent to a hosted model. Public repositories work with any 
 
 ## License
 
-Copyright (C) 2026 the CodeMind authors.
+Copyright (C) 2026 the CodeMind authors. All rights reserved.
 
-CodeMind is free software under the [GNU Affero General Public License v3.0](LICENSE)
-(`AGPL-3.0-only`). You may use, study, change and share it. If you run a modified version as a
-network service, you must offer its users the source code of your version under the same license.
+CodeMind is proprietary. The source is visible here for review only; it may not be used, copied,
+modified, hosted or distributed without written permission. See [LICENSE](LICENSE).

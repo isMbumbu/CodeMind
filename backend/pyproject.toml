@@ -2,7 +2,7 @@
 name = "codemind-backend"
 version = "0.2.0"
 requires-python = ">=3.12"
-license = "AGPL-3.0-only"
+license = "LicenseRef-Proprietary"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
